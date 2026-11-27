@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard — Ayodhya Secure Comms</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Courier+Prime:wght@400;700&display=swap');
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #0a0500; color: #e0d0b0; font-family: 'Courier Prime', monospace; min-height: 100vh; }
+        .navbar { background: #150900; padding: 15px 40px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #8B5E00; }
+        .logo { color: #e09000; font-size: 1.2em; font-weight: bold; letter-spacing: 2px; }
+        .nav-links a { color: #aaa; text-decoration: none; margin-left: 20px; }
+        .nav-links a:hover { color: #e09000; }
+        .container { max-width: 900px; margin: 50px auto; padding: 0 20px; }
+        .welcome { margin-bottom: 30px; }
+        .welcome h1 { font-family: 'Cinzel', serif; color: #e09000; font-size: 2em; }
+        .welcome p { color: #555; font-size: 0.85em; letter-spacing: 1px; }
+        .role-badge { display: inline-block; background: #8B5E00; color: #fff; padding: 3px 10px; font-size: 0.75em; letter-spacing: 2px; margin-left: 10px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; }
+        .card { background: #110900; border: 1px solid #8B5E00; padding: 25px; }
+        .card h3 { color: #e09000; margin-bottom: 10px; font-size: 0.9em; letter-spacing: 2px; }
+        .card p { color: #666; font-size: 0.85em; margin-bottom: 15px; line-height: 1.6; }
+        .btn { background: #8B5E00; color: #fff; padding: 8px 20px; border: none; cursor: pointer; font-family: 'Courier Prime', monospace; text-decoration: none; display: inline-block; font-size: 0.85em; letter-spacing: 1px; }
+        .btn:hover { background: #e09000; }
+        .btn-lock { background: #1a0a00; color: #555; border: 1px solid #333; padding: 8px 20px; display: inline-block; font-size: 0.85em; font-family: 'Courier Prime', monospace; }
+        .messages { background: #0d0600; border: 1px solid #8B5E00; padding: 20px; }
+        .messages h3 { color: #e09000; margin-bottom: 15px; font-size: 0.9em; letter-spacing: 2px; }
+        .msg { border-bottom: 1px solid #1a0a00; padding: 12px 0; }
+        .msg:last-child { border-bottom: none; }
+        .msg .sender { color: #e09000; font-size: 0.85em; }
+        .msg .content { color: #888; font-size: 0.85em; margin-top: 5px; font-style: italic; }
+        .msg .time { color: #333; font-size: 0.75em; margin-top: 3px; }
+        .alert { background: #1a0a00; border: 1px solid #cc8800; padding: 12px 20px; margin-bottom: 20px; color: #cc8800; font-size: 0.85em; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo">🏹 AYODHYA SECURE COMMS</div>
+        <div class="nav-links">
+            <span style="color:#555">{{ codename }} <span class="role-badge">{{ role }}</span></span>
+            <a href="/greet">GREET</a>
+            <a href="/intel">INTEL</a>
+            <a href="/hints">HINTS</a>
+            <a href="/logout">EXIT</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="welcome">
+            <h1>Jai Shri Ram, {{ codename }} 🏹</h1>
+            <p>// SECURE MISSION DASHBOARD — VANAR SENA EYES ONLY //</p>
+        </div>
+
+        {% if role == 'recruit' %}
+        <div class="alert">
+            ⚠ RECRUIT ACCESS: You have limited clearance. Elite warriors (Rama) have access to INTEL room. Escalate your privileges to access classified Lanka data.
+        </div>
+        {% endif %}
+
+        <div class="grid">
+            <div class="card">
+                <h3>🙏 GREETING SYSTEM</h3>
+                <p>Personalized welcome mantras for new recruits. Vishwamitra built this himself — uses advanced template rendering.</p>
+                <a href="/greet" class="btn">→ ACCESS</a>
+            </div>
+            <div class="card">
+                <h3>🔐 INTEL ROOM</h3>
+                <p>Classified mission data. Contains Vishwamitra's master plan and Lanka coordinates.</p>
+                {% if role == 'elite' %}
+                <a href="/intel" class="btn">→ ACCESS</a>
+                {% else %}
+                <span class="btn-lock">🔒 ELITE ONLY</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="messages">
+            <h3>📡 INTERCEPTED TRANSMISSIONS FROM LANKA</h3>
+            {% for msg in messages %}
+            <div class="msg">
+                <div class="sender">{{ msg[1] }}</div>
+                <div class="content">"{{ msg[2] }}"</div>
+                <div class="time">{{ msg[3] }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</body>
+</html>
