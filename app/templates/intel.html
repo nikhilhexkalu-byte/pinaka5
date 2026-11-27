@@ -1,39 +1,112 @@
-<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <title>Intel Room — Ayodhya Secure Comms</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Courier+Prime:wght@400;700&display=swap');
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {  color:#1a1206; font-family: 'Courier Prime', monospace; min-height: 100vh; background-color:#faf7f2;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' x='0' y='0' fill='%23b8a888' fill-opacity='.15'/%3E%3Crect width='1' height='1' x='2' y='2' fill='%23907860' fill-opacity='.10'/%3E%3Crect width='1' height='1' x='1' y='3' fill='%23c8b898' fill-opacity='.12'/%3E%3Crect width='1' height='1' x='3' y='1' fill='%23a09070' fill-opacity='.08'/%3E%3C/svg%3E");image-rendering:pixelated;}
-        .navbar { background:#e8e2d6; padding: 15px 40px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #8B5E00; }
-        .logo { color: #e09000; font-size: 1.2em; letter-spacing: 2px; }
-        .nav-links a { color:#555; text-decoration: none; margin-left: 20px; }
-        .container { max-width: 750px; margin: 50px auto; padding: 0 20px; text-align: center; }
-        h1 { font-family: 'Cinzel', serif; color: #e09000; font-size: 2.5em; margin-bottom: 10px; }
-        .flag-box { background:#ede9e0; border: 2px solid #e09000; padding: 30px; margin: 30px 0; box-shadow: 0 0 30px #e0900033; }
-        .flag-box .label { color: #8B5E00; font-size: 0.8em; letter-spacing: 3px; margin-bottom: 15px; }
-        .flag { color: #e09000; font-size: 1.2em; letter-spacing: 2px; word-break: break-all; }
-        .footer { color: #8B5E00; margin-top: 30px; letter-spacing: 4px; font-size: 0.85em; }
-    </style>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<title>INTEL ROOM :: Ayodhya Secure Comms</title>
+<style type="text/css">
+body {
+    background-color: #000000;
+    background-image:
+        repeating-linear-gradient(0deg, transparent, transparent 7px, rgba(0,255,0,0.03) 8px),
+        repeating-linear-gradient(90deg, transparent, transparent 7px, rgba(0,255,0,0.03) 8px);
+    font-family: "Courier New", monospace; font-size: 12px;
+    margin: 0; padding: 0; color: #00ff00;
+    min-height: 100vh;
+}
+a { color: #00ff00; } a:hover { color: #ffff00; }
+.top-banner {
+    background-color: #000000;
+    color: #00ff00; font-family: "Courier New", monospace;
+    font-size: 13px; padding: 6px 15px; border-bottom: 2px solid #00ff00;
+    text-align: center; letter-spacing: 3px;
+}
+.nav-bar {
+    background-color: #001100; border-top: 1px solid #00ff00;
+    border-bottom: 1px solid #00ff00; padding: 4px 10px;
+}
+.nav-bar a {
+    margin-right: 15px; color: #00ff00; text-decoration: none;
+    font-size: 11px; letter-spacing: 1px;
+}
+.nav-bar a:hover { color: #ffff00; text-decoration: underline; }
+.main-wrap { width: 700px; margin: 20px auto; text-align: center; }
+.terminal-box {
+    background-color: #000000;
+    border: 2px solid #00ff00;
+    padding: 20px; margin: 20px 0; text-align: left;
+    font-family: "Courier New", monospace; font-size: 12px;
+}
+.terminal-line { color: #00ff00; margin: 3px 0; }
+.terminal-line.dim { color: #006600; }
+.flag-display {
+    background-color: #001100;
+    border: 3px solid #00ff00;
+    padding: 20px 30px; margin: 20px 0;
+    font-family: "Courier New", monospace;
+    text-align: center;
+    box-shadow: 0 0 20px #00ff00;
+}
+.flag-label {
+    color: #006600; font-size: 10px; letter-spacing: 4px; margin-bottom: 10px;
+}
+.flag-value {
+    color: #ffff00; font-size: 15px; letter-spacing: 2px;
+    word-break: break-all; font-weight: bold;
+}
+.success-hdr {
+    color: #00ff00; font-size: 20px; letter-spacing: 4px;
+    font-family: "Courier New", monospace; margin-bottom: 10px;
+}
+.footer {
+    background-color: #000000; color: #006600; text-align: center;
+    font-family: "Courier New", monospace; font-size: 10px; padding: 8px;
+    margin-top: 20px; border-top: 1px solid #003300; letter-spacing: 2px;
+}
+</style>
 </head>
 <body>
-    <nav class="navbar">
-        <div class="logo">🏹 AYODHYA SECURE COMMS</div>
-        <div class="nav-links">
-            <a href="/dashboard">Dashboard</a>
-            <a href="/logout">Exit</a>
-        </div>
-    </nav>
-    <div class="container">
-        <h1>🏰 INTEL ROOM</h1>
-        <p style="color:#555; letter-spacing:2px; font-size:0.8em">// CLASSIFIED — ELITE WARRIORS ONLY //</p>
-        <div class="flag-box">
-            <div class="label">// EXTRACTED FLAG — MISSION COMPLETE — JAI SHRI RAM //</div>
-            <div class="flag">{{ flag }}</div>
-        </div>
-        <p class="footer">✦ JAI SHRI RAM ✦</p>
+
+<div class="top-banner">
+    <marquee behavior="scroll" direction="left" scrollamount="2">
+        &nbsp;&nbsp;&gt;&gt;&gt; CLASSIFIED — ELITE ACCESS — VANAR SENA INTEL NETWORK &lt;&lt;&lt;&nbsp;&nbsp;::&nbsp;&nbsp;JAI SHRI RAM&nbsp;&nbsp;
+    </marquee>
+</div>
+
+<div class="nav-bar">
+    &gt; <a href="/dashboard">DASHBOARD</a>
+    &gt; <a href="/logout">LOGOUT</a>
+</div>
+
+<div class="main-wrap">
+
+    <div class="terminal-box">
+        <div class="terminal-line dim">C:\AYODHYA\INTEL&gt; authenticate.exe --user=rama --role=elite</div>
+        <div class="terminal-line">Authentication successful. Welcome, O Maryada Purushottam.</div>
+        <div class="terminal-line dim">C:\AYODHYA\INTEL&gt; decrypt_flag.exe --source=lanka_vault</div>
+        <div class="terminal-line">Decrypting... [####################] 100%</div>
+        <div class="terminal-line">STATUS: <span style="color:#ffff00">MISSION COMPLETE</span></div>
     </div>
+
+    <div class="success-hdr">&#9654;&#9654; INTEL ROOM — ACCESS GRANTED &#9664;&#9664;</div>
+    <div style="color:#006600; font-size:10px; letter-spacing:3px; margin-bottom:15px">
+        // CLASSIFIED — ELITE WARRIORS ONLY //
+    </div>
+
+    <div class="flag-display">
+        <div class="flag-label">[ EXTRACTED FLAG — MISSION COMPLETE — JAI SHRI RAM ]</div>
+        <div class="flag-value">{{ flag }}</div>
+    </div>
+
+    <div class="terminal-box">
+        <div class="terminal-line dim">C:\AYODHYA\INTEL&gt; mission_status.exe</div>
+        <div class="terminal-line">Lanka vault breached. Sita located. Mission successful.</div>
+        <div class="terminal-line" style="color:#ffff00">JAI SHRI RAM. JAI HANUMAN. VICTORY IS OURS.</div>
+    </div>
+
+</div>
+
+<div class="footer">
+    &copy; 2026 AYODHYA SECURE COMMS &nbsp;|&nbsp; PINAKACTF 2026 &nbsp;|&nbsp; CLASSIFIED
+</div>
 </body>
 </html>

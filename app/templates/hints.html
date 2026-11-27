@@ -1,54 +1,124 @@
-<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <title>Hints — Ayodhya Secure Comms</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Courier+Prime:wght@400;700&display=swap');
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {  color:#1a1206; font-family: 'Courier Prime', monospace; min-height: 100vh; background-color:#faf7f2;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' x='0' y='0' fill='%23b8a888' fill-opacity='.15'/%3E%3Crect width='1' height='1' x='2' y='2' fill='%23907860' fill-opacity='.10'/%3E%3Crect width='1' height='1' x='1' y='3' fill='%23c8b898' fill-opacity='.12'/%3E%3Crect width='1' height='1' x='3' y='1' fill='%23a09070' fill-opacity='.08'/%3E%3C/svg%3E");image-rendering:pixelated;}
-        .navbar { background:#e8e2d6; padding: 15px 40px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #8B5E00; }
-        .logo { color: #e09000; font-size: 1.2em; letter-spacing: 2px; }
-        .nav-links a { color:#555; text-decoration: none; margin-left: 20px; }
-        .container { max-width: 800px; margin: 50px auto; padding: 0 20px; }
-        h1 { font-family: 'Cinzel', serif; color: #e09000; font-size: 2.2em; margin-bottom: 5px; }
-        .sub { color: #555; font-size: 0.8em; letter-spacing: 2px; margin-bottom: 35px; }
-        .hint-card { background:#ede9e0; border: 1px solid #8B5E00; padding: 28px; margin-bottom: 22px; position: relative; }
-        .hint-card::before { content: '🔱'; position: absolute; top: -14px; left: 18px; font-size: 1.3em; }
-        .hint-title { color: #e09000; font-size: 1em; margin-bottom: 12px; font-weight: bold; letter-spacing: 1px; }
-        .hint-text { color: #999; font-size: 0.9em; line-height: 1.9; font-style: italic; }
-        .footer { text-align: center; color: #8B5E00; margin-top: 40px; font-size: 0.8em; letter-spacing: 4px; border-top: 1px solid #1a0a00; padding-top: 20px; }
-        a { color: #8B5E00; text-decoration: none; }
-    </style>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<title>Hints :: Ayodhya Secure Comms</title>
+<style type="text/css">
+body {
+    background-color: #ffffff;
+    background-image:
+        repeating-linear-gradient(0deg, transparent, transparent 7px, rgba(0,0,0,0.03) 8px),
+        repeating-linear-gradient(90deg, transparent, transparent 7px, rgba(0,0,0,0.03) 8px);
+    font-family: "Arial", sans-serif; font-size: 12px;
+    margin: 0; padding: 0; color: #000000;
+}
+a { color: #0000cc; } a:hover { color: #ff0000; }
+.top-banner {
+    background: linear-gradient(to right, #000080, #0000cc, #000080);
+    color: #ffff00; font-family: "Comic Sans MS", sans-serif;
+    font-size: 18px; padding: 8px 15px; border-bottom: 3px solid #ff0000;
+}
+.nav-bar {
+    background-color: #c0c0c0; border-top: 2px solid #ffffff;
+    border-bottom: 2px solid #808080; padding: 4px 10px;
+}
+.nav-bar a {
+    margin-right: 10px; color: #000080; font-weight: bold;
+    text-decoration: none; padding: 2px 8px; background-color: #c0c0c0;
+    border: 2px solid; border-color: #ffffff #808080 #808080 #ffffff; font-size: 11px;
+}
+.nav-bar a:hover { background-color: #d4d4d4; border-color: #808080 #ffffff #ffffff #808080; }
+.main-wrap { width: 720px; margin: 12px auto; }
+.section-hdr {
+    background-color: #000080; color: #ffffff;
+    font-family: "Arial Black", sans-serif; font-size: 12px;
+    padding: 3px 8px; margin-bottom: 8px; border-left: 4px solid #ff0000;
+}
+.hint-card {
+    background-color: #c0c0c0;
+    border: 2px solid;
+    border-color: #ffffff #808080 #808080 #ffffff;
+    padding: 12px; margin-bottom: 10px;
+}
+.hint-card-inner {
+    background-color: #ffffee;
+    border: 2px solid;
+    border-color: #808080 #ffffff #ffffff #808080;
+    padding: 10px; font-size: 11px; color: #333333;
+    font-family: "Courier New", monospace; line-height: 1.8;
+    font-style: italic;
+}
+.hint-title {
+    background-color: #000080; color: #00ff00;
+    font-family: "Courier New", monospace; font-size: 10px;
+    padding: 2px 8px; margin-bottom: 8px; display: inline-block; letter-spacing: 1px;
+}
+.footer {
+    background-color: #000080; color: #ffffff; text-align: center;
+    font-family: "Courier New", monospace; font-size: 10px; padding: 5px;
+    margin-top: 15px; border-top: 3px solid #ff0000;
+}
+hr.win98 { border: none; border-top: 1px solid #808080; border-bottom: 1px solid #ffffff; margin: 8px 0; }
+</style>
 </head>
 <body>
-    <nav class="navbar">
-        <div class="logo">🏹 AYODHYA SECURE COMMS</div>
-        <div class="nav-links">
-            <a href="/dashboard">Dashboard</a>
-            <a href="/logout">Exit</a>
-        </div>
-    </nav>
-    <div class="container">
-        <h1>🔱 Divine Hints</h1>
-        <p class="sub">// ENCRYPTED INTEL FROM VISHWAMITRA //</p>
 
-        <div class="hint-card">
-            <div class="hint-title">Vishwamitra says:</div>
-            <div class="hint-text">"The greeting system doesn't just display your warrior name — it renders it as a sacred mantra. In Jinja2, double curly braces hold more power than they appear. What happens when divine math meets templates?"</div>
-        </div>
+<div class="top-banner">&#128681; AYODHYA SECURE COMMS — Encrypted Hints</div>
 
-        <div class="hint-card">
-            <div class="hint-title">Hanuman says:</div>
-            <div class="hint-text">"Rama told me the blacklist only checks for obvious words. But Python has many paths to the same mountain. Think about what every object in Python carries — its origin, its class, its ancestors... like the lineage of Raghu."</div>
-        </div>
+<div class="nav-bar">
+    <a href="/dashboard">DASHBOARD</a>
+    <a href="/greet">GREET SYS</a>
+    <a href="/logout">LOGOUT</a>
+</div>
 
-        <div class="hint-card">
-            <div class="hint-title">Lakshmana says:</div>
-            <div class="hint-text">"The flag lives in memory like a divine secret. Once you have code execution, `os.environ` holds the treasure of Lanka. Or perhaps... read `/tmp/flag.txt` directly — as Ram's arrow finds its mark."</div>
-        </div>
+<div class="main-wrap">
+    <br>
+    <font face="Comic Sans MS" size="4" color="#000080"><b>&#128681; Divine Hints from Vishwamitra</b></font><br>
+    <font face="Courier New" size="1" color="#808080">// ENCRYPTED INTEL — VANAR SENA EYES ONLY //</font>
+    <hr class="win98">
 
-        <div class="footer">✦ JAI SHRI RAM · JAI HANUMAN · JAI SHRI RAM ✦</div>
+    <div class="section-hdr">&#9658; HINT #1 — VISHWAMITRA SPEAKS</div>
+    <div class="hint-card">
+        <div class="hint-title">&#9608; TRANSMISSION FROM: Vishwamitra &#9608;</div>
+        <div class="hint-card-inner">
+            "The greeting system doesn't just display your warrior name — it renders it as a sacred mantra.
+            In Jinja2, double curly braces hold more power than they appear.
+            What happens when divine math meets templates?"
+        </div>
     </div>
+
+    <div class="section-hdr">&#9658; HINT #2 — HANUMAN REPORTS</div>
+    <div class="hint-card">
+        <div class="hint-title">&#9608; TRANSMISSION FROM: Hanuman &#9608;</div>
+        <div class="hint-card-inner">
+            "Rama told me the blacklist only checks for obvious words.
+            But Python has many paths to the same mountain.
+            Think about what every object in Python carries — its origin, its class, its ancestors...
+            like the lineage of Raghu."
+        </div>
+    </div>
+
+    <div class="section-hdr">&#9658; HINT #3 — LAKSHMANA WARNS</div>
+    <div class="hint-card">
+        <div class="hint-title">&#9608; TRANSMISSION FROM: Lakshmana &#9608;</div>
+        <div class="hint-card-inner">
+            "The flag lives in memory like a divine secret.
+            Once you have code execution, `os.environ` holds the treasure of Lanka.
+            Or perhaps... read `/tmp/flag.txt` directly — as Ram's arrow finds its mark."
+        </div>
+    </div>
+
+    <hr class="win98">
+    <div style="text-align:center; font-size:11px; color:#808080; letter-spacing:3px">
+        &#9733; JAI SHRI RAM &middot; JAI HANUMAN &middot; JAI SHRI RAM &#9733;
+    </div>
+    <div style="text-align:center; margin-top:8px; font-size:11px">
+        <a href="/dashboard">&lt;&lt; Back to Dashboard</a>
+    </div>
+</div>
+
+<div class="footer">
+    &copy; 2026 Ayodhya Secure Comms &nbsp;|&nbsp; PinakaCTF 2026
+</div>
 </body>
 </html>

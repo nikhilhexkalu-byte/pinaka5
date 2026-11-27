@@ -1,75 +1,167 @@
-<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <title>Greet — Ayodhya Secure Comms</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Courier+Prime:wght@400;700&display=swap');
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {  color:#1a1206; font-family: 'Courier Prime', monospace; min-height: 100vh; background-color:#faf7f2;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' x='0' y='0' fill='%23b8a888' fill-opacity='.15'/%3E%3Crect width='1' height='1' x='2' y='2' fill='%23907860' fill-opacity='.10'/%3E%3Crect width='1' height='1' x='1' y='3' fill='%23c8b898' fill-opacity='.12'/%3E%3Crect width='1' height='1' x='3' y='1' fill='%23a09070' fill-opacity='.08'/%3E%3C/svg%3E");image-rendering:pixelated;}
-        .navbar { background:#e8e2d6; padding: 15px 40px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #8B5E00; }
-        .logo { color: #e09000; font-size: 1.2em; letter-spacing: 2px; }
-        .nav-links a { color:#555; text-decoration: none; margin-left: 20px; }
-        .container { max-width: 750px; margin: 50px auto; padding: 0 20px; }
-        h1 { font-family: 'Cinzel', serif; color: #e09000; margin-bottom: 5px; }
-        .sub { color: #555; font-size: 0.8em; letter-spacing: 2px; margin-bottom: 30px; }
-        .box { background:#ede9e0; border: 1px solid #8B5E00; padding: 30px; margin-bottom: 25px; }
-        .form-group { margin-bottom: 20px; }
-        label { display: block; color:#555; margin-bottom: 8px; font-size: 0.85em; letter-spacing: 1px; }
-        input[type="text"] { width: 100%; background:#ede9e0; border: 1px solid #8B5E00; color:#1a1206; padding: 10px; font-family: 'Courier Prime', monospace; font-size: 1em; }
-        input:focus { outline: none; border-color: #e09000; }
-        .btn { background: #8B5E00; color: #fff; padding: 10px 25px; border: none; cursor: pointer; font-size: 1em; font-family: 'Courier Prime', monospace; letter-spacing: 2px; }
-        .btn:hover { background: #e09000; }
-        .result { background:#ede9e0; border: 1px solid #8B5E00; padding: 20px; }
-        .result h3 { color: #e09000; margin-bottom: 15px; font-size: 0.85em; letter-spacing: 2px; }
-        .result-content { color:#555; font-size: 0.95em; }
-        .error { background: #1a0800; border: 1px solid #e09000; color: #e09000; padding: 12px; margin-bottom: 15px; font-size: 0.85em; }
-        .note { background: #0a0800; border: 1px solid #333; padding: 12px; color: #555; font-size: 0.8em; margin-bottom: 20px; }
-        .note span { color:#555; }
-        a { color: #8B5E00; text-decoration: none; }
-    </style>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<title>Greet System :: Ayodhya Secure Comms</title>
+<style type="text/css">
+body {
+    background-color: #ffffff;
+    background-image:
+        repeating-linear-gradient(0deg, transparent, transparent 7px, rgba(0,0,0,0.03) 8px),
+        repeating-linear-gradient(90deg, transparent, transparent 7px, rgba(0,0,0,0.03) 8px);
+    font-family: "Arial", sans-serif;
+    font-size: 12px;
+    margin: 0; padding: 0; color: #000000;
+}
+a { color: #0000cc; } a:hover { color: #ff0000; }
+.top-banner {
+    background: linear-gradient(to right, #000080, #0000cc, #000080);
+    color: #ffff00;
+    font-family: "Comic Sans MS", sans-serif;
+    font-size: 18px;
+    padding: 8px 15px;
+    border-bottom: 3px solid #ff0000;
+}
+.nav-bar {
+    background-color: #c0c0c0;
+    border-top: 2px solid #ffffff;
+    border-bottom: 2px solid #808080;
+    padding: 4px 10px;
+}
+.nav-bar a {
+    margin-right: 10px;
+    color: #000080;
+    font-weight: bold;
+    text-decoration: none;
+    padding: 2px 8px;
+    background-color: #c0c0c0;
+    border: 2px solid;
+    border-color: #ffffff #808080 #808080 #ffffff;
+    font-size: 11px;
+}
+.nav-bar a:hover { background-color: #d4d4d4; border-color: #808080 #ffffff #ffffff #808080; }
+.main-wrap { width: 700px; margin: 12px auto; }
+.section-hdr {
+    background-color: #000080; color: #ffffff;
+    font-family: "Arial Black", sans-serif; font-size: 12px;
+    padding: 3px 8px; margin-bottom: 8px; border-left: 4px solid #ff0000;
+}
+.note-box {
+    background-color: #fffff0;
+    border: 2px solid;
+    border-color: #808080 #ffffff #ffffff #808080;
+    padding: 8px 12px; margin-bottom: 10px; font-size: 11px;
+    font-family: "Courier New", monospace; color: #333333;
+}
+.form-box {
+    background-color: #c0c0c0;
+    border: 2px solid;
+    border-color: #ffffff #808080 #808080 #ffffff;
+    padding: 14px; margin-bottom: 10px;
+}
+.field-label { font-size: 11px; font-weight: bold; display: block; margin-bottom: 4px; }
+.field-input {
+    width: 100%;
+    border: 2px solid;
+    border-color: #808080 #ffffff #ffffff #808080;
+    background-color: #ffffff; color: #000000;
+    font-family: "Courier New", monospace; font-size: 12px;
+    padding: 4px 6px; box-sizing: border-box; margin-bottom: 10px;
+}
+.field-input:focus { outline: none; }
+.submit-btn {
+    background-color: #c0c0c0;
+    border: 2px solid;
+    border-color: #ffffff #808080 #808080 #ffffff;
+    color: #000000; font-family: "Arial", sans-serif;
+    font-size: 12px; font-weight: bold;
+    padding: 4px 20px; cursor: pointer;
+}
+.submit-btn:hover { background-color: #d4d4d4; color: #000080; }
+.submit-btn:active { border-color: #808080 #ffffff #ffffff #808080; }
+.error-box {
+    background-color: #ffeeee;
+    border: 2px solid;
+    border-color: #808080 #ffffff #ffffff #808080;
+    color: #cc0000; font-size: 11px;
+    padding: 6px 10px; margin-bottom: 10px;
+    font-family: "Courier New", monospace;
+}
+.result-box {
+    background-color: #ffffff;
+    border: 2px solid;
+    border-color: #808080 #ffffff #ffffff #808080;
+    padding: 12px; margin-top: 10px;
+}
+.result-label {
+    background-color: #000080; color: #00ff00;
+    font-family: "Courier New", monospace;
+    font-size: 10px; padding: 2px 8px; margin-bottom: 8px;
+    display: inline-block; letter-spacing: 2px;
+}
+.result-content { font-size: 13px; color: #000000; }
+.footer {
+    background-color: #000080; color: #ffffff;
+    text-align: center; font-family: "Courier New", monospace;
+    font-size: 10px; padding: 5px; margin-top: 15px;
+    border-top: 3px solid #ff0000;
+}
+hr.win98 { border: none; border-top: 1px solid #808080; border-bottom: 1px solid #ffffff; margin: 8px 0; }
+</style>
 </head>
 <body>
-    <nav class="navbar">
-        <div class="logo">🏹 AYODHYA SECURE COMMS</div>
-        <div class="nav-links">
-            <a href="/dashboard">Dashboard</a>
-            <a href="/logout">Exit</a>
-        </div>
-    </nav>
 
-    <div class="container">
-        <h1>🙏 Warrior Greeting System</h1>
-        <p class="sub">// DIVINE MANTRA RENDERER — POWERED BY JINJA2 //</p>
+<div class="top-banner">&#128591; AYODHYA SECURE COMMS — Warrior Greeting System</div>
 
-        <div class="note">
-            📜 <span>Vishwamitra's Note:</span> "This system renders your warrior name directly into our sacred mantra template engine. Enter your name or codename to receive a personalized blessing from the Vanar Sena."
-        </div>
+<div class="nav-bar">
+    <a href="/dashboard">DASHBOARD</a>
+    <a href="/hints">HINTS</a>
+    <a href="/logout">LOGOUT</a>
+</div>
 
-        {% if error %}
-        <div class="error">⚠ {{ error }}</div>
-        {% endif %}
+<div class="main-wrap">
 
-        <div class="box">
-            <form method="POST">
-                <div class="form-group">
-                    <label>ENTER YOUR NAME / WARRIOR CODENAME:</label>
-                    <input type="text" name="name" placeholder="e.g. Hanuman, Lakshmana, Angad..." maxlength="100">
-                </div>
-                <button type="submit" class="btn">→ RENDER GREETING</button>
-            </form>
-        </div>
+    <br>
+    <font face="Comic Sans MS" size="4" color="#000080"><b>&#128591; Warrior Greeting System</b></font><br>
+    <font face="Courier New" size="1" color="#808080">// DIVINE MANTRA RENDERER — POWERED BY JINJA2 //</font>
+    <hr class="win98">
 
-        {% if result %}
-        <div class="result">
-            <h3>📄 RENDERED OUTPUT:</h3>
-            <div class="result-content">{{ result | safe }}</div>
-        </div>
-        {% endif %}
-
-        <div style="margin-top:20px; text-align:center">
-            <a href="/dashboard">← Back to Dashboard</a>
-        </div>
+    <div class="note-box">
+        &#128196; <b>Vishwamitra's Note:</b><br>
+        "This system renders your warrior name directly into our sacred mantra template engine.
+        Enter your name or codename to receive a personalized blessing from the Vanar Sena."
     </div>
+
+    {% if error %}
+    <div class="error-box">&#9888; {{ error }}</div>
+    {% endif %}
+
+    <div class="section-hdr">&#9658; ENTER WARRIOR DETAILS</div>
+    <div class="form-box">
+        <form method="POST">
+            <span class="field-label">ENTER YOUR NAME / WARRIOR CODENAME:</span>
+            <input class="field-input" type="text" name="name"
+                   placeholder="e.g. Hanuman, Lakshmana, Angad..." maxlength="100">
+            <input type="submit" class="submit-btn" value="  RENDER GREETING >>  ">
+        </form>
+    </div>
+
+    {% if result %}
+    <div class="section-hdr">&#9658; RENDERED OUTPUT</div>
+    <div class="result-box">
+        <div class="result-label">&#9608; TEMPLATE OUTPUT &#9608;</div>
+        <div class="result-content">{{ result | safe }}</div>
+    </div>
+    {% endif %}
+
+    <hr class="win98">
+    <div style="text-align:center; font-size:11px">
+        <a href="/dashboard">&lt;&lt; Back to Dashboard</a>
+    </div>
+</div>
+
+<div class="footer">
+    &copy; 2026 Ayodhya Secure Comms &nbsp;|&nbsp; PinakaCTF 2026
+</div>
 </body>
 </html>

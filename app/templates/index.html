@@ -1,72 +1,344 @@
-<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <title>Ayodhya Secure Comms — PinakaCTF</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Courier+Prime:wght@400;700&display=swap');
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {  color:#1a1206; font-family: 'Courier Prime', monospace; min-height: 100vh; background-color:#faf7f2;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' x='0' y='0' fill='%23b8a888' fill-opacity='.15'/%3E%3Crect width='1' height='1' x='2' y='2' fill='%23907860' fill-opacity='.10'/%3E%3Crect width='1' height='1' x='1' y='3' fill='%23c8b898' fill-opacity='.12'/%3E%3Crect width='1' height='1' x='3' y='1' fill='%23a09070' fill-opacity='.08'/%3E%3C/svg%3E");image-rendering:pixelated;}
-        .navbar { background:#e8e2d6; padding: 15px 40px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #8B5E00; }
-        .logo { color: #e09000; font-size: 1.4em; font-weight: bold; letter-spacing: 2px; }
-        .nav-links a { color:#555; text-decoration: none; margin-left: 20px; }
-        .nav-links a:hover { color: #e09000; }
-        .hero { text-align: center; padding: 80px 20px; }
-        .hero h1 { font-family: 'Cinzel', serif; font-size: 3.2em; color: #e09000; margin-bottom: 10px; text-shadow: 0 0 20px #e0900055; }
-        .hero .subtitle { color:#555; font-size: 1em; margin-bottom: 10px; letter-spacing: 3px; }
-        .hero p { color:#444; max-width: 600px; margin: 20px auto 40px; line-height: 1.8; }
-        .btn { background: #8B5E00; color: #fff; padding: 12px 35px; border: none; cursor: pointer; font-size: 1em; font-family: 'Courier Prime', monospace; text-decoration: none; display: inline-block; letter-spacing: 2px; transition: all 0.3s; }
-        .btn:hover { background: #e09000; box-shadow: 0 0 20px #e0900055; }
-        .features { display: flex; justify-content: center; gap: 25px; padding: 60px 40px; flex-wrap: wrap; }
-        .card { background:#ede9e0; border: 1px solid #8B5E00; padding: 25px; width: 220px; text-align: center; }
-        .card h3 { color: #e09000; margin-bottom: 10px; font-size: 0.95em; letter-spacing: 1px; }
-        .card p { color:#444; font-size: 0.85em; line-height: 1.6; }
-        .broadcast { background:#ede9e0; border: 1px solid #8B5E00; margin: 20px auto; max-width: 650px; padding: 20px; font-size: 0.85em; }
-        .broadcast .label { color: #8B5E00; margin-bottom: 10px; letter-spacing: 2px; font-size: 0.8em; }
-        .broadcast .line { color:#444; margin: 5px 0; }
-        .broadcast .line span { color: #e09000; }
-        .footer { text-align: center; color: #8B5E00; padding: 30px; font-size: 0.8em; letter-spacing: 4px; border-top: 1px solid #1a0a00; }
-    </style>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<meta http-equiv="refresh" content="999">
+<title>**~~ AYODHYA SECURE COMMS ~~** :: PinakaCTF 2026</title>
+<style type="text/css">
+body {
+    background-color: #ffffff;
+    background-image: url("data:image/gif;base64,R0lGODlhCAAIAIABAMzMzP///yH5BAEKAAEALAAAAAAIAAgAAAINjAOnuMsnoJuSmkILAQA7");
+    background-repeat: repeat;
+    color: #000000;
+    font-family: "Comic Sans MS", "Courier New", monospace;
+    margin: 0;
+    padding: 0;
+}
+a { color: #0000ff; }
+a:visited { color: #800080; }
+a:hover { color: #ff0000; text-decoration: underline; }
+
+/* tiled pixel bg via CSS */
+body::before {
+    content: "";
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-image:
+        repeating-linear-gradient(0deg, transparent, transparent 7px, rgba(0,0,0,0.03) 8px),
+        repeating-linear-gradient(90deg, transparent, transparent 7px, rgba(0,0,0,0.03) 8px);
+    pointer-events: none;
+    z-index: 0;
+}
+
+.page-wrap { position: relative; z-index: 1; }
+
+.top-bar {
+    background-color: #000080;
+    color: #ffff00;
+    font-family: "Comic Sans MS", sans-serif;
+    font-size: 11px;
+    padding: 2px 6px;
+    text-align: center;
+}
+.banner-table {
+    width: 100%;
+    background: linear-gradient(to right, #000080, #0000cc, #000080);
+    border-bottom: 3px solid #ff0000;
+}
+.banner-td {
+    padding: 10px 20px;
+    color: #ffff00;
+    font-family: "Comic Sans MS", Impact, sans-serif;
+    font-size: 28px;
+    text-shadow: 2px 2px #ff0000;
+    letter-spacing: 2px;
+}
+.banner-td small {
+    display: block;
+    font-size: 12px;
+    color: #00ffff;
+    font-family: "Courier New", monospace;
+    letter-spacing: 4px;
+    text-shadow: none;
+}
+.banner-counter {
+    color: #00ff00;
+    font-family: "Courier New", monospace;
+    font-size: 11px;
+    text-align: right;
+    padding-right: 15px;
+}
+
+.nav-bar {
+    background-color: #c0c0c0;
+    border-top: 2px solid #ffffff;
+    border-bottom: 2px solid #808080;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-family: "Arial", sans-serif;
+}
+.nav-bar a {
+    margin-right: 15px;
+    color: #000080;
+    font-weight: bold;
+    text-decoration: none;
+}
+.nav-bar a:hover { text-decoration: underline; color: #ff0000; }
+
+.main-table {
+    width: 95%;
+    margin: 10px auto;
+    border-collapse: collapse;
+}
+.main-table td { vertical-align: top; padding: 6px; }
+
+/* left sidebar */
+.sidebar {
+    width: 160px;
+    background-color: #ffffcc;
+    border: 2px inset #808080;
+    padding: 8px;
+    font-size: 11px;
+}
+.sidebar h4 {
+    background-color: #000080;
+    color: #ffffff;
+    margin: -8px -8px 8px -8px;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-family: "Arial", sans-serif;
+}
+.sidebar ul { margin: 0; padding-left: 15px; }
+.sidebar li { margin-bottom: 4px; }
+
+/* main content */
+.content-box {
+    background-color: #ffffff;
+    border: 2px inset #808080;
+    padding: 12px;
+}
+.section-header {
+    background-color: #000080;
+    color: #ffffff;
+    font-family: "Arial Black", sans-serif;
+    font-size: 13px;
+    padding: 4px 8px;
+    margin-bottom: 8px;
+    border-left: 5px solid #ff0000;
+}
+.bevel-box {
+    border: 2px solid;
+    border-color: #ffffff #808080 #808080 #ffffff;
+    background-color: #c0c0c0;
+    padding: 10px;
+    margin-bottom: 12px;
+    font-size: 12px;
+}
+.bevel-box-inset {
+    border: 2px solid;
+    border-color: #808080 #ffffff #ffffff #808080;
+    background-color: #ffffee;
+    padding: 8px;
+    margin-bottom: 10px;
+    font-size: 12px;
+}
+
+.enter-btn {
+    display: inline-block;
+    background-color: #c0c0c0;
+    border: 2px solid;
+    border-color: #ffffff #808080 #808080 #ffffff;
+    color: #000000;
+    font-family: "Arial", sans-serif;
+    font-size: 13px;
+    font-weight: bold;
+    padding: 5px 20px;
+    text-decoration: none;
+    cursor: pointer;
+}
+.enter-btn:hover {
+    border-color: #808080 #ffffff #ffffff #808080;
+    background-color: #d4d4d4;
+    color: #000080;
+}
+.enter-btn:visited { color: #000000; }
+
+.gif-divider {
+    text-align: center;
+    font-size: 10px;
+    color: #808080;
+    letter-spacing: 3px;
+    padding: 4px 0;
+    border-top: 1px dashed #808080;
+    border-bottom: 1px dashed #808080;
+    margin: 10px 0;
+}
+.counter-box {
+    text-align: center;
+    font-family: "Courier New", monospace;
+    font-size: 10px;
+    background-color: #000000;
+    color: #00ff00;
+    padding: 3px 8px;
+    display: inline-block;
+    border: 1px solid #00ff00;
+    letter-spacing: 2px;
+}
+.warning-blink {
+    color: #ff0000;
+    font-weight: bold;
+    font-size: 11px;
+}
+.footer-bar {
+    background-color: #000080;
+    color: #ffffff;
+    text-align: center;
+    font-family: "Courier New", monospace;
+    font-size: 10px;
+    padding: 5px;
+    margin-top: 15px;
+    border-top: 3px solid #ff0000;
+}
+.stars { color: #ffff00; }
+</style>
 </head>
 <body>
-    <nav class="navbar">
-        <div class="logo">🏹 AYODHYA SECURE COMMS</div>
-        <div class="nav-links">
-            <a href="/login">ACCESS</a>
-            <a href="#">MISSION</a>
-        </div>
-    </nav>
+<div class="page-wrap">
 
-    <div class="hero">
-        <p class="subtitle">// ENCRYPTED TRANSMISSION FROM DANDAKARANYA //</p>
-        <h1>Ayodhya Secure Comms</h1>
-        <p>Vishwamitra's secure communication platform for the divine mission. Only authorized members of the Vanar Sena and Ayodhya may access the internal systems. Lanka awaits.</p>
-        <a href="/login" class="btn">→ ENTER THE SYSTEM</a>
-    </div>
+<!-- TOP BAR -->
+<div class="top-bar">
+    <marquee behavior="scroll" direction="left" scrollamount="3">
+        &nbsp;&nbsp;&nbsp;
+        *** AYODHYA SECURE COMMUNICATIONS PORTAL v2.4 ***
+        &nbsp;&nbsp;:&nbsp;&nbsp;
+        AUTHORIZED ACCESS ONLY :: VANAR SENA INTEL NETWORK
+        &nbsp;&nbsp;:&nbsp;&nbsp;
+        JAI SHRI RAM :: JAI HANUMAN
+        &nbsp;&nbsp;:&nbsp;&nbsp;
+        *** AYODHYA SECURE COMMUNICATIONS PORTAL v2.4 ***
+        &nbsp;&nbsp;&nbsp;
+    </marquee>
+</div>
 
-    <div class="features">
-        <div class="card">
-            <h3>🐒 VANAR SENA COMMS</h3>
-            <p>Encrypted messages between the divine warriors. Eyes only.</p>
-        </div>
-        <div class="card">
-            <h3>📜 MISSION INTEL</h3>
-            <p>Classified Lanka plans. Elite access required.</p>
-        </div>
-        <div class="card">
-            <h3>🙏 GREET SYSTEM</h3>
-            <p>Personalized welcome for new recruits. Custom mantras.</p>
-        </div>
-    </div>
+<!-- BANNER -->
+<table class="banner-table" cellpadding="0" cellspacing="0">
+<tr>
+    <td class="banner-td">
+        .:*~ AYODHYA SECURE COMMS ~*:.
+        <small>[ [ PinakaCTF 2026 — WEB CHALLENGE ] ]</small>
+    </td>
+    <td class="banner-counter">
+        <span class="counter-box">VISITORS: 00013337</span><br><br>
+        <span style="font-size:10px; color:#ffff00">BEST VIEWED IN<br>INTERNET EXPLORER 6</span>
+    </td>
+</tr>
+</table>
 
-    <div class="broadcast">
-        <div class="label">// INTERCEPTED TRANSMISSION FROM LANKA //</div>
-        <div class="line">FROM: <span>Vishwamitra</span></div>
-        <div class="line">TO: <span>All Vanar Sena Members</span></div>
-        <div class="line">MSG: <span>"The greeting system renders your name directly into the mantra. Be creative, O warrior."</span></div>
-        <div class="line">ENCRYPTION: <span>Jinja2-256</span></div>
-    </div>
+<!-- NAV -->
+<div class="nav-bar">
+    [ <a href="/">HOME</a> ]
+    [ <a href="/login">LOGIN</a> ]
+    [ <a href="/hints">HINTS</a> ]
+    &nbsp;&nbsp;
+    <span style="color:#ff0000; font-weight:bold">&#9888; SECURE ZONE — PASSPHRASE REQUIRED</span>
+</div>
 
-    <div class="footer">✦ JAI SHRI RAM · JAI HANUMAN · JAI SHRI RAM ✦</div>
+<!-- MAIN LAYOUT -->
+<table class="main-table" cellpadding="6" cellspacing="0">
+<tr>
+    <!-- SIDEBAR -->
+    <td class="sidebar">
+        <h4>&#9658; QUICK LINKS</h4>
+        <ul>
+            <li><a href="/login">&#187; LOGIN</a></li>
+            <li><a href="/hints">&#187; HINTS</a></li>
+            <li><a href="/greet">&#187; GREET SYS</a></li>
+            <li><a href="/dashboard">&#187; DASHBOARD</a></li>
+        </ul>
+        <hr>
+        <b>SITE INFO</b><br>
+        Last Updated:<br>
+        <i>Nov 2026</i><br><br>
+        Webmaster:<br>
+        <a href="mailto:vishwamitra@ayodhya.ctf">vishwamitra</a>
+        <hr>
+        <div style="text-align:center; color:#ff0000; font-size:10px; font-weight:bold">
+            !! MEMBERS ONLY !!<br>
+            LOGIN REQUIRED
+        </div>
+        <hr>
+        <div class="counter-box" style="margin-top:5px; font-size:9px">
+            ONLINE: 1337
+        </div>
+    </td>
+
+    <!-- CONTENT -->
+    <td class="content-box">
+
+        <div class="section-header">&#9658; WELCOME TO AYODHYA SECURE COMMS</div>
+
+        <div class="bevel-box">
+            <b>&#9733; NOTICE FROM VISHWAMITRA &#9733;</b><br><br>
+            Greetings, O warrior! This is the official secured communications
+            portal of the Vanar Sena &amp; Ayodhya alliance.<br><br>
+            <span class="warning-blink">&#9888; UNAUTHORIZED ACCESS IS A PUNISHABLE OFFENSE &#9888;</span><br><br>
+            Only verified members may enter. Lanka spies have been detected
+            attempting to infiltrate our systems. Report suspicious activity immediately.
+        </div>
+
+        <div class="gif-divider">* * * * * * * * * * * * * * * * * * * *</div>
+
+        <table cellpadding="8" cellspacing="4" width="100%">
+        <tr>
+            <td class="bevel-box-inset" width="33%">
+                <b>&#128022; VANAR SENA COMMS</b><br>
+                <small>Encrypted messages between divine warriors.</small>
+            </td>
+            <td class="bevel-box-inset" width="33%">
+                <b>&#128196; MISSION INTEL</b><br>
+                <small>Classified Lanka plans. Elite access only.</small>
+            </td>
+            <td class="bevel-box-inset" width="33%">
+                <b>&#128591; GREET SYSTEM</b><br>
+                <small>Personal mantra renderer for recruits.</small>
+            </td>
+        </tr>
+        </table>
+
+        <div class="gif-divider">* * * * * * * * * * * * * * * * * * * *</div>
+
+        <div class="bevel-box-inset">
+            <b>&#128225; INTERCEPTED TRANSMISSION FROM LANKA:</b><br>
+            <i>FROM:</i> Vishwamitra &nbsp;|&nbsp;
+            <i>TO:</i> All Vanar Sena Members<br>
+            <i>MSG:</i> <font color="#000080">"The greeting system renders your name directly into the mantra. Be creative, O warrior."</font><br>
+            <i>ENCRYPTION:</i> <font color="#ff0000">Jinja2-256</font>
+        </div>
+
+        <div style="text-align:center; margin-top:15px">
+            <a href="/login" class="enter-btn">[ ENTER THE SYSTEM &gt;&gt; ]</a>
+            &nbsp;&nbsp;
+            <a href="/hints" class="enter-btn">[ HINTS ]</a>
+        </div>
+
+        <br>
+        <div style="text-align:center; font-size:10px; color:#808080">
+            <span class="stars">&#9733;&#9733;&#9733;</span>
+            JAI SHRI RAM &middot; JAI HANUMAN &middot; JAI SHRI RAM
+            <span class="stars">&#9733;&#9733;&#9733;</span>
+        </div>
+
+    </td>
+</tr>
+</table>
+
+<!-- FOOTER -->
+<div class="footer-bar">
+    &copy; 2026 Ayodhya Secure Comms &nbsp;|&nbsp; PinakaCTF 2026 &nbsp;|&nbsp;
+    Best viewed at 800x600 resolution &nbsp;|&nbsp;
+    <a href="/login" style="color:#00ffff">LOGIN</a>
+</div>
+
+</div>
 </body>
 </html>

@@ -1,58 +1,187 @@
-<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <title>Access — Ayodhya Secure Comms</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Courier+Prime:wght@400;700&display=swap');
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {  color:#1a1206; font-family: 'Courier Prime', monospace; min-height: 100vh; display: flex; align-items: center; justify-content: center; background-color:#faf7f2;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' x='0' y='0' fill='%23b8a888' fill-opacity='.15'/%3E%3Crect width='1' height='1' x='2' y='2' fill='%23907860' fill-opacity='.10'/%3E%3Crect width='1' height='1' x='1' y='3' fill='%23c8b898' fill-opacity='.12'/%3E%3Crect width='1' height='1' x='3' y='1' fill='%23a09070' fill-opacity='.08'/%3E%3C/svg%3E");image-rendering:pixelated;}
-        .box { background:#ede9e0; border: 1px solid #8B5E00; padding: 45px; width: 420px; }
-        .box h2 { font-family: 'Cinzel', serif; color: #e09000; margin-bottom: 5px; font-size: 1.8em; text-align: center; }
-        .box .sub { color: #555; font-size: 0.8em; text-align: center; margin-bottom: 30px; letter-spacing: 2px; }
-        .form-group { margin-bottom: 20px; }
-        label { display: block; color:#555; margin-bottom: 8px; font-size: 0.85em; letter-spacing: 1px; }
-        input { width: 100%; background:#ede9e0; border: 1px solid #8B5E00; color:#1a1206; padding: 10px; font-family: 'Courier Prime', monospace; font-size: 1em; }
-        input:focus { outline: none; border-color: #e09000; box-shadow: 0 0 10px #e0900033; }
-        .btn { width: 100%; background: #8B5E00; color: #fff; padding: 12px; border: none; cursor: pointer; font-size: 1em; font-family: 'Courier Prime', monospace; letter-spacing: 2px; transition: all 0.3s; }
-        .btn:hover { background: #e09000; }
-        .error { background: #1a0800; border: 1px solid #e09000; color: #e09000; padding: 10px; margin-bottom: 20px; font-size: 0.85em; }
-        .hint { color: #333; font-size: 0.75em; text-align: center; margin-top: 20px; line-height: 1.8; }
-        .hint span { color: #555; }
-        a { color: #8B5E00; text-decoration: none; }
-        .icon { text-align: center; font-size: 3em; margin-bottom: 15px; }
-    </style>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<title>LOGIN :: Ayodhya Secure Comms</title>
+<style type="text/css">
+body {
+    background-color: #c0c0c0;
+    background-image:
+        repeating-linear-gradient(0deg, transparent, transparent 7px, rgba(0,0,0,0.04) 8px),
+        repeating-linear-gradient(90deg, transparent, transparent 7px, rgba(0,0,0,0.04) 8px);
+    font-family: "Arial", sans-serif;
+    margin: 0; padding: 0;
+}
+.top-bar {
+    background-color: #000080;
+    color: #ffff00;
+    font-size: 11px;
+    padding: 2px 6px;
+    text-align: center;
+    font-family: "Courier New", monospace;
+}
+.center-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 50px);
+}
+.login-box {
+    background-color: #c0c0c0;
+    border: 2px solid;
+    border-color: #ffffff #808080 #808080 #ffffff;
+    width: 400px;
+    padding: 0;
+}
+.login-titlebar {
+    background: linear-gradient(to right, #000080, #0000cc);
+    color: #ffffff;
+    font-family: "Arial", sans-serif;
+    font-size: 12px;
+    font-weight: bold;
+    padding: 4px 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.titlebar-btn {
+    background-color: #c0c0c0;
+    border: 1px solid;
+    border-color: #ffffff #808080 #808080 #ffffff;
+    color: #000000;
+    font-size: 10px;
+    font-weight: bold;
+    padding: 1px 5px;
+    cursor: pointer;
+    font-family: "Arial", sans-serif;
+    text-decoration: none;
+    margin-left: 2px;
+}
+.login-body { padding: 20px; }
+.login-body h2 {
+    text-align: center;
+    color: #000080;
+    font-family: "Comic Sans MS", sans-serif;
+    font-size: 16px;
+    margin-bottom: 4px;
+}
+.login-body .sub {
+    text-align: center;
+    font-size: 10px;
+    color: #808080;
+    font-family: "Courier New", monospace;
+    letter-spacing: 2px;
+    margin-bottom: 15px;
+}
+.field-label {
+    font-size: 11px;
+    font-weight: bold;
+    color: #000000;
+    display: block;
+    margin-bottom: 3px;
+}
+.field-input {
+    width: 100%;
+    border: 2px solid;
+    border-color: #808080 #ffffff #ffffff #808080;
+    background-color: #ffffff;
+    color: #000000;
+    font-family: "Courier New", monospace;
+    font-size: 12px;
+    padding: 4px 6px;
+    box-sizing: border-box;
+    margin-bottom: 12px;
+}
+.field-input:focus { outline: none; border-color: #0000ff; }
+.submit-btn {
+    background-color: #c0c0c0;
+    border: 2px solid;
+    border-color: #ffffff #808080 #808080 #ffffff;
+    color: #000000;
+    font-family: "Arial", sans-serif;
+    font-size: 12px;
+    font-weight: bold;
+    padding: 5px 20px;
+    cursor: pointer;
+    display: block;
+    width: 100%;
+    margin-top: 5px;
+}
+.submit-btn:hover { background-color: #d4d4d4; color: #000080; }
+.submit-btn:active {
+    border-color: #808080 #ffffff #ffffff #808080;
+}
+.error-box {
+    background-color: #ffeeee;
+    border: 2px solid;
+    border-color: #808080 #ffffff #ffffff #808080;
+    color: #cc0000;
+    font-size: 11px;
+    padding: 6px 10px;
+    margin-bottom: 10px;
+    font-family: "Courier New", monospace;
+}
+.hint-box {
+    background-color: #ffffcc;
+    border: 1px dashed #808080;
+    padding: 6px 10px;
+    margin-top: 12px;
+    font-size: 10px;
+    color: #555555;
+    font-family: "Courier New", monospace;
+    text-align: center;
+}
+.divider { border: none; border-top: 1px solid #808080; border-bottom: 1px solid #ffffff; margin: 10px 0; }
+.footer-link { text-align: center; margin-top: 8px; font-size: 11px; }
+.footer-link a { color: #000080; }
+</style>
 </head>
 <body>
-    <div class="box">
-        <div class="icon">🏹</div>
-        <h2>IDENTITY VERIFICATION</h2>
-        <p class="sub">// AYODHYA SECURE PORTAL //</p>
+<div class="top-bar">
+    &#9888; IDENTITY VERIFICATION REQUIRED — AYODHYA SECURE COMMS &#9888;
+</div>
+
+<div class="center-wrap">
+<div class="login-box">
+    <!-- Windows 98 style title bar -->
+    <div class="login-titlebar">
+        <span>&#128274; Ayodhya Secure Login — PinakaCTF</span>
+        <span>
+            <a href="/" class="titlebar-btn">_</a>
+            <a href="/" class="titlebar-btn">&#9633;</a>
+            <a href="/" class="titlebar-btn">X</a>
+        </span>
+    </div>
+
+    <div class="login-body">
+        <h2>&#128081; IDENTITY VERIFICATION</h2>
+        <div class="sub">// AYODHYA SECURE PORTAL //</div>
 
         {% if error %}
-        <div class="error">⚠ {{ error }}</div>
+        <div class="error-box">&#9888; {{ error }}</div>
         {% endif %}
 
         <form method="POST">
-            <div class="form-group">
-                <label>WARRIOR NAME / USERNAME</label>
-                <input type="text" name="username" placeholder="rama / hanuman / lakshmana..." required>
-            </div>
-            <div class="form-group">
-                <label>PASSPHRASE / MANTRA</label>
-                <input type="password" name="password" placeholder="••••••••••••" required>
-            </div>
-            <button type="submit" class="btn">→ ENTER</button>
+            <span class="field-label">WARRIOR NAME / USERNAME:</span>
+            <input class="field-input" type="text" name="username" placeholder="e.g. hanuman, rama...">
+
+            <span class="field-label">PASSPHRASE / MANTRA:</span>
+            <input class="field-input" type="password" name="password" placeholder="**********">
+
+            <hr class="divider">
+            <input type="submit" class="submit-btn" value="OK   [ ENTER THE SYSTEM ]">
         </form>
 
-        <div class="hint">
-            <span>New recruit? Try warrior: hanuman</span><br>
-            <span>Mantra: jaishriram</span>
+        <div class="hint-box">
+            &#128161; New recruit? Try warrior: <b>hanuman</b> / mantra: <b>jaishriram</b>
         </div>
 
-        <div style="text-align:center; margin-top:15px">
-            <a href="/">← Back to Home</a>
+        <div class="footer-link">
+            <a href="/">&lt;&lt; Back to Home</a>
         </div>
     </div>
+</div>
+</div>
+
 </body>
 </html>
