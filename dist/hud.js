@@ -71,6 +71,7 @@ export function gpTable(r,id){
  content(id+'Counter',id==='gpOrder'?r.rings+'/'+(hoops.length*r.stage.laps)+' rings':r.longest+' best streak')
  for(const [i,c] of list.entries()){
     const el=box.children[i+1],me=c===r.me
+    if(el.hidden)el.hidden=false
     const important=me||i===(r.rank===1?1:r.rank-2)
     const state='pilot'+(me?' player':'')+(important?' near':'')
     if(el.className!==state)el.className=state
@@ -81,6 +82,7 @@ export function gpTable(r,id){
     content(id+'Name'+i,driverName(r,c))
     content(id+'Gap'+i,gapToLeader(c,list[0]))
  }
+ for(let i=list.length+1;i<box.children.length;i++)if(!box.children[i].hidden)box.children[i].hidden=true
 }
 function HUD(){
  return h('main',null,
@@ -153,6 +155,8 @@ export function tagRivals(r,camera,fov,hide){
     taken.push([x,y])
   }
 }
+// Online races can have fewer cars, and players can leave mid-race: park unused dots off the map
+function hideDots(r){const ids=new Set(r.cars.map(c=>c.id));for(let i=1;i<7;i++)if(!ids.has(i))$('dot'+i)?.setAttribute('cx',-60)}
 function mini(r){
   let p=r.me,o=at(p.s,p.l,0,p.path),hd=heading(p.s,p.path)
   if(r.stage.gp){
@@ -161,6 +165,7 @@ function mini(r){
       $('alt'+i).setAttribute('d','')
       $('traffic'+i).setAttribute('transform','translate(-50 0)')
     }
+    hideDots(r)
     for(let c of r.cars.slice(1)){
       let dot=$('dot'+c.id),[x,y]=miniAt(c.s)
       dot.setAttribute('cx',x);dot.setAttribute('cy',y)
@@ -194,7 +199,7 @@ function mini(r){
     let t=upcoming[i]
     $('traffic'+i).setAttribute('transform',t?'translate('+(x(t.s,t.l,t.path)-3)+' '+(120-.62*(t.s-p.s))+')':'translate(-50 0)')
   }
-  for(let i=r.cars.length;i<7;i++)$('dot'+i).setAttribute('cx',-60)
+  hideDots(r)
   for(let c of r.cars.slice(1)){
     let dot=$('dot'+c.id)
     dot.setAttribute('cx',x(c.s,c.l,c.path));dot.setAttribute('cy',120-.62*(c.s-p.s))
@@ -335,6 +340,6 @@ export function hud(r,flash){
   content('route',gp?'LAP '+lapAt(p.s,r.stage.laps)+' / '+r.stage.laps+'   ·   S'+r.segment:(Math.max(p.s-r.startAt,0)/1000).toFixed(2)+' / '+((r.end-r.startAt)/1000).toFixed(2)+' KM')
   mini(r)
   let ready=r.state==='ready',go=r.state==='race'&&r.time<.7
-  let text=ready?Math.ceil(r.count):go?'GO!':r.repair?'Repairing  '+r.repair.toFixed(1)+'s':flash||(r.callTime>0?r.callout:!r.gas&&p.v<.2&&r.state==='race'?'Accelerate to drive':r.showSplit&&!r.run?'Checkpoint '+r.split+' / '+(Math.ceil((r.end-r.startAt)/1600)-1):'')
+  let text=ready?Math.ceil(r.count):go?'GO!':r.wreck?r.wreck.label:r.repair?'Repairing  '+r.repair.toFixed(1)+'s':flash||(r.callTime>0?r.callout:!r.gas&&p.v<.2&&r.state==='race'?'Accelerate to drive':r.showSplit&&!r.run?'Checkpoint '+r.split+' / '+(Math.ceil((r.end-r.startAt)/1600)-1):'')
   content('message',text);$('message').className='message '+(ready||go?'large':text?'small':'')
 }

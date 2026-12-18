@@ -78,7 +78,7 @@ function webgl(gl){
       float a=strength*clamp(clip,0.,1.)*(.25+.49*m.a+.1*clamp(1.-gl_FragCoord.w*5.,0.,1.));
       rgb=mix(rgb*(1.-.34*clip),reflection*1.075,a);
     }
-    result=vec4(mix(rgb,haze,clamp(c.a,0.,1.)),mode==2?m.a:1.);
+    result=mode==5?vec4(rgb*(1.-clamp(c.a,0.,1.)),m.a):vec4(mix(rgb,haze,clamp(c.a,0.,1.)),mode==2?m.a:1.);
   }`
   const prog=gl.createProgram()
   for(let [type,code] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
@@ -134,10 +134,11 @@ function webgl(gl){
     },
     draw({tex,idx,count},data){
       gl.bindTexture(gl.TEXTURE_2D,tex.obj);gl.uniform1i(mode,tex.mode)
-      if(tex.mode===2){gl.enable(gl.BLEND);gl.depthMask(false)}
+      const blend=tex.mode===2||tex.mode===5
+      if(blend){gl.enable(gl.BLEND);gl.depthMask(false);if(tex.mode===5)gl.blendFunc(gl.SRC_ALPHA,gl.ONE)}
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,idx);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STREAM_DRAW)
       gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0)
-      if(tex.mode===2){gl.disable(gl.BLEND);gl.depthMask(true)}
+      if(blend){gl.disable(gl.BLEND);gl.depthMask(true);if(tex.mode===5)gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)}
     }
   }
 }
@@ -228,7 +229,7 @@ export async function engine(canvas){
       if(reflecting&&(tex.mode===3||tex.mode===2&&!tex.reflect))continue
       wasm.transform(v,out,n,M,r,g,b,brake,shade,wear?.[0]||0,wear?.[1]||0,wear?.[2]||0,wear?.[3]||0,part.vehicle?1:0)
       if(gpu)gpu.draw(part,new Float32Array(mem.buffer,out,n*10))
-      else wasm.raster(out,idx,count,tex.id,tex.mode)
+      else wasm.raster(out,idx,count,tex.id,tex.mode===5?2:tex.mode)
     }
   }
   function end(){

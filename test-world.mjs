@@ -40,7 +40,7 @@ for(let mode of [0,1,2]){
  const r=new Race()
  r.reset(garage[mode].paint,world,mode);r.start()
  let visible=0,steps=0,hit=0,peak=0
- for(let t=0;t<105000&&r.state!=='finish';t++){
+ for(let t=0;t<170000&&r.state!=='finish';t++){
    const p=r.me
    const f=forks.find(a=>a.a>=p.s)
    let lane=p.path?2.12:f&&f.a-p.s<117?(mode===1?-4.55:4.55):2.1

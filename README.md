@@ -27,6 +27,12 @@ Select Formula GP, enter a driver name, choose 1, 3 or 5 laps and press Start GP
 
 On phones the game runs in landscape with a cockpit: drag the steering wheel to steer (it self-centres when you let go), press the GAS and BRAKE pedals, and slide the P R N D gear lever. The gearbox works like a real automatic: the brake never reverses, select R and press GAS to reverse, N and P only rev the engine, and P or R can only be selected once the car has stopped. Android and iPad go full screen on the first touch. iPhone Safari does not allow full screen for web pages, so on iPhone use Share, then Add to Home Screen, and open Velora from the Home Screen; the game shows these steps itself. Driver names and race progress are saved in the browser. A new local address starts with its own save data.
 
+## Online races
+
+Tap **Online** in the lobby. Enter your name, pick Grand Race or Formula GP, then either **Quick match** (joins any open room, or opens one that starts by itself 15 seconds after a second driver arrives) or **Create room** and send the 4-letter code or the **Share link** to friends. Up to 7 drivers race together; the host presses **Start race**.
+
+Every player drives their own car and the server (`live.mjs`, on the same address at `/live`) forwards each car's position about 15 times a second. Cars collide, and RAM knockouts work between players in Grand Race. When a car is wrecked it explodes and burns, then warps back to the last checkpoint (one is saved every 400 m) and drops back onto the road. Run `node test-live.mjs` and `node test-wreck.mjs` to check the room server and the wreck sequence.
+
 ## Source and tests
 
 The editable game modules and the playable build share the same `dist` directory. Start with `game.js`, `hub.js` and `hud.js`. Formula GP uses `porto.js`, `gptrack.js`, `grandprix.js`, `gp-stunts.js`, `gp-show.js` and `singleseater.js`.

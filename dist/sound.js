@@ -53,10 +53,35 @@ export class AudioDrive {
     let o=this.ctx.createOscillator(),g=this.ctx.createGain(),t=this.ctx.currentTime
     o.frequency.value=freq;o.connect(g);g.connect(this.master);g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+span);o.start(t);o.stop(t+span)
   }
+  boom(){
+    // Explosion: a burst of filtered noise with a deep falling thump underneath
+    const ctx=this.ctx,t=ctx.currentTime
+    const node=ctx.createBufferSource(),eq=ctx.createBiquadFilter(),vol=ctx.createGain()
+    node.buffer=this.sample;node.loop=true;node.connect(eq);eq.connect(vol);vol.connect(this.master)
+    eq.type='lowpass';eq.frequency.setValueAtTime(5200,t);eq.frequency.exponentialRampToValueAtTime(180,t+.9);eq.frequency.exponentialRampToValueAtTime(60,t+2.2)
+    vol.gain.setValueAtTime(2.2,t);vol.gain.exponentialRampToValueAtTime(.35,t+.6);vol.gain.exponentialRampToValueAtTime(.001,t+2.3)
+    node.start(t);node.stop(t+2.35)
+    const o=ctx.createOscillator(),g=ctx.createGain()
+    o.type='sine';o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(26,t+1)
+    g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(1.1,t+.025);g.gain.exponentialRampToValueAtTime(.001,t+1.2)
+    o.connect(g);g.connect(this.master);o.start(t);o.stop(t+1.25)
+  }
+  whoosh(){
+    // Respawn: a rising swept whoosh and a bright two-note chime
+    const ctx=this.ctx,t=ctx.currentTime
+    const node=ctx.createBufferSource(),eq=ctx.createBiquadFilter(),vol=ctx.createGain()
+    node.buffer=this.sample;node.loop=true;node.connect(eq);eq.connect(vol);vol.connect(this.master)
+    eq.type='bandpass';eq.Q.value=2.2;eq.frequency.setValueAtTime(260,t);eq.frequency.exponentialRampToValueAtTime(3400,t+.62)
+    vol.gain.setValueAtTime(.001,t);vol.gain.exponentialRampToValueAtTime(.9,t+.45);vol.gain.exponentialRampToValueAtTime(.001,t+.8)
+    node.start(t);node.stop(t+.82)
+    this.beep(880,.18);setTimeout(()=>this.beep(1320,.3),160)
+  }
   effect(event){
     if(!this.ctx||!this.enabled)return
     if(event.kind==='air'){this.effect({kind:'pass',level:1.25});this.beep(485,.21);return}
     if(event.kind==='bonus'){this.beep(960,.32);return}
+    if(event.kind==='boom'){this.boom();return}
+    if(event.kind==='warp'){this.whoosh();return}
     const hit=event.kind==='impact',ctx=this.ctx,t=ctx.currentTime
     let node=ctx.createBufferSource(),vol=ctx.createGain(),eq=ctx.createBiquadFilter()
     node.buffer=this.sample;node.connect(eq);eq.connect(vol);vol.connect(this.master)

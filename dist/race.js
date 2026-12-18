@@ -38,6 +38,7 @@ export class Race{
   constructor(){this.reset(garage[0].paint)}
   reset(paint,stage=this.stage||stages[0],model=0){
     shifter.gear='D';shifter.rev=0
+    this.respawn=null;this.gate=0;this.wreck=null;this.cine=null;this.timeScale=1
     this.stage=stage;this.startAt=stage.start;this.end=stage.end||total
     const line=stage.start
     this.jumps=0;this.airMetres=0;this.perfect=0;this.ramHeld=false;this.safeUntil=7;this.choices=[];this.crossings=0
@@ -68,7 +69,7 @@ export class Race{
     combat(this,keys,dt)
     const disabled=this.repair>0||p.spinTime>0
     for(let c of this.cars){
-      if(c.finish)continue
+      if(c.finish||c.remote)continue
       if(c.flight){flyStep(this,c,keys,dt);continue}
       const previousS=c.s
       let human=c===p,v=c.v,curve=bend(c.s,c.path),edge=limit(c.s,c.path),fast=abs(v)

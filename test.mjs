@@ -63,9 +63,9 @@ let pad=nearCar(2);pad.me.s=115;pad.boost=.1
 pad.step(.008,{turn:0,gas:true});pad.step(.008,{turn:0,gas:true})
 assert.ok(pad.charge&&pad.boost>.5&&pad.boostTimer>0)
 crash.scrape=0;crash.integrity=15;crash.contact('traffic',1,64)
-assert.ok(crash.repair>2)
-for(let j=0;j<300;j++)crash.step(.008,{turn:0,gas:true})
-assert.equal(crash.integrity,100);assert.equal(crash.repair,0)
+assert.ok(crash.repair>2&&crash.wreck)
+for(let j=0;j<900&&crash.wreck;j++)crash.step(.008,{turn:0,gas:true})
+assert.equal(crash.integrity,100);assert.equal(crash.repair,0);assert.ok(!crash.wreck&&!crash.me.hover&&crash.timeScale===1)
 console.log('Traffic, impact, near miss, nitro pad and repair passed')
 // Verify that the wet-road pass mirrors a surface and continues after a stage change.
 const sprayPass=spray(e)

@@ -46,7 +46,8 @@ export function brakeGuide(c){
 // Closed course. A car losing a lap can still be caught on the actual tarmac.
 export const relative=(a,b)=>progress(a.s-b.s+lapLength*.5)-lapLength*.5
 function contacts(r){
- for(let i=0;i<7;i++)for(let j=i+1;j<7;j++){
+ const n=r.cars.length
+ for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
    const a=r.cars[i],b=r.cars[j]
    if(a.finish||b.finish||abs(a.lift-b.lift)>1.05||!i&&(r.repair||r.grace))continue
    const d=relative(a,b),w=a.l-b.l
@@ -72,7 +73,7 @@ export function driveGP(r,keys,dt){
  rollTyres(r,dt)
  const lapBefore=floor(p.s/lapLength)
  for(let c of r.cars){
-   if(c.finish)continue
+   if(c.finish||c.remote)continue
    const human=!c.id,s=c.s,k=gpRead(s,'curve'),v=c.v,lim=paceAt(s),onEdge=abs(c.l)>6.78
    let behind=Infinity,block=null,carGap=Infinity
    for(let d of r.cars){

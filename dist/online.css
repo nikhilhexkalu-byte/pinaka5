@@ -1,0 +1,81 @@
+/* Online races: lobby button, room panel and results */
+#onlineBtn{position:fixed;z-index:20;top:calc(max(10px,env(safe-area-inset-top)) + 50px);right:max(14px,env(safe-area-inset-right));display:flex;align-items:center;gap:7px;
+  background:linear-gradient(#ff6a2a,#ff4a14);color:#fff;border:0;border-radius:999px;padding:8px 15px 8px 11px;font:800 italic 14px Barlow,Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;
+  box-shadow:0 6px 20px #ff4a1455,0 2px 6px #0006}
+#onlineBtn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#onlineBtn.away{display:none}
+#homeTip{top:calc(max(10px,env(safe-area-inset-top)) + 96px)!important}
+
+#online,#olResults{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:#05070bc4;backdrop-filter:blur(7px);
+  padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#olResults{background:#05070b8c}
+#online .ol-sheet,#olResults .ol-sheet{width:min(560px,96vw);max-height:100%;overflow:auto;touch-action:pan-y;background:linear-gradient(#1a202b,#10141c);border:1px solid #ffffff2e;
+  border-radius:18px;padding:14px 18px 12px;color:#fff;font:600 14px/1.3 Barlow,Arial,sans-serif;box-shadow:0 22px 70px #000b}
+.ol-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.ol-top b{font:800 italic 22px/1 Barlow,Arial,sans-serif;letter-spacing:.01em}
+.ol-x{background:#ffffff14;border:0;color:#fff;width:34px;height:34px;border-radius:50%;font-size:22px;line-height:1}
+#online .ol-room{display:none}
+#online.inroom .ol-home{display:none}
+#online.inroom .ol-room{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;align-items:start}
+#online.inroom .ol-room .ol-players{grid-column:2;grid-row:1/span 4}
+@media (max-width:560px){#online.inroom .ol-room{grid-template-columns:1fr}#online.inroom .ol-room .ol-players{grid-column:1;grid-row:auto}}
+.ol-home{display:grid;gap:9px}
+.ol-name{display:grid;gap:4px}
+.ol-name span{font-size:12px;color:#ffffff99;letter-spacing:.08em;text-transform:uppercase}
+#online input{width:100%;background:#0a0d13;border:1px solid #ffffff33;border-radius:10px;color:#fff;padding:10px 12px;font:700 16px Barlow,Arial,sans-serif;
+  -webkit-user-select:text;user-select:text;touch-action:manipulation;outline:none}
+#online input:focus{border-color:#ff7a3d}
+#olCode{text-transform:uppercase;letter-spacing:.3em;text-align:center}
+.ol-seg{display:flex;gap:4px;background:#0a0d13;border-radius:11px;padding:3px}
+.ol-seg button{flex:1;background:none;border:0;color:#ffffffaa;border-radius:8px;padding:8px 6px;font:700 13px Barlow,Arial,sans-serif;letter-spacing:.05em}
+.ol-seg button.on{background:#ffffff1f;color:#fff;box-shadow:inset 0 0 0 1px #ffffff2e}
+.ol-seg button:disabled{opacity:.55}
+.ol-row{display:flex;gap:8px}
+.ol-row>*{flex:1}
+.ol-row button,.ol-code button{background:#ffffff17;border:1px solid #ffffff26;color:#fff;border-radius:11px;padding:10px 12px;font:700 14px Barlow,Arial,sans-serif;letter-spacing:.05em}
+.ol-row .ol-primary,#online .ol-primary{background:linear-gradient(#ff6a2a,#ff4a14);border-color:#ff8a55;box-shadow:0 4px 14px #ff4a1444}
+.ol-join input{flex:1.4}
+.ol-code{display:flex;align-items:center;gap:10px;background:#0a0d13;border-radius:12px;padding:8px 10px}
+.ol-code span{font-size:12px;color:#ffffff99;letter-spacing:.1em;text-transform:uppercase}
+.ol-code b{font:800 italic 28px/1 Barlow,Arial,sans-serif;letter-spacing:.16em;color:#ffb27a;flex:1}
+.ol-code button{white-space:nowrap}
+.ol-players,.ol-list{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.ol-players li,.ol-list li{display:flex;align-items:center;gap:8px;background:#ffffff0b;border-radius:10px;padding:7px 10px;min-height:34px}
+.ol-players i,.ol-list i{width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px #0006,0 0 10px var(--c);flex:none}
+.ol-players b,.ol-list b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ol-players span{color:#ffffff80;font-size:12px;white-space:nowrap}
+.ol-players em{font-style:normal;font-size:11px;letter-spacing:.08em;text-transform:uppercase;background:#ffffff1c;border-radius:6px;padding:2px 6px}
+.ol-players em.you{background:#ff6a2a44;color:#ffc7a8}
+.ol-list{counter-reset:pos}
+.ol-list li{counter-increment:pos}
+.ol-list li:before{content:counter(pos);font:800 italic 18px Barlow,Arial,sans-serif;width:22px;color:#ffb27a}
+.ol-list li.me{background:#ff6a2a26;box-shadow:inset 0 0 0 1px #ff6a2a66}
+.ol-list span{font-variant-numeric:tabular-nums;color:#ffffffcc}
+#olResults .ol-row{margin-top:10px}
+.ol-status{margin:8px 0 0;min-height:18px;color:#ffffffb0;font-size:13px;text-align:center}
+.ol-status.bad{color:#ff9d9d}
+@media (max-height:420px){
+  #online .ol-sheet,#olResults .ol-sheet{padding:10px 14px 8px}
+  .ol-top{margin-bottom:6px}.ol-top b{font-size:19px}
+  .ol-home{gap:6px}#online input{padding:7px 10px}.ol-seg button{padding:6px}.ol-row button,.ol-code button{padding:8px 10px}
+  .ol-players li,.ol-list li{min-height:28px;padding:4px 9px}
+  .ol-code b{font-size:24px}
+}
+
+/* Wreck: flash, title and the checkpoint warp */
+#wreckfx{position:fixed;inset:0;z-index:7;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding-top:max(17vh,70px)}
+#wreckfx .wf-flash{position:absolute;inset:0;opacity:0}
+#wreckfx b{font:800 italic clamp(34px,7vw,82px)/1 Barlow,Arial,sans-serif;letter-spacing:.04em;color:#fff;opacity:0;text-shadow:0 0 18px #ff5a1fcc,0 4px 0 #0007}
+#wreckfx span{font:700 clamp(13px,1.8vw,18px) Barlow,Arial,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#d9fbff;opacity:0}
+#wreckfx.boom .wf-flash{background:radial-gradient(circle at 50% 60%,#fff6d8 0,#ffb347aa 22%,#ff3d0055 50%,#4a0a0099 100%);animation:wfBoom 2.3s ease-out forwards}
+#wreckfx.boom b{animation:wfWrecked 2.2s ease-out forwards}
+#wreckfx.warp .wf-flash{background:radial-gradient(circle at 50% 55%,#ffffff 0,#bff8ff 30%,#38d6ffaa 60%,#0a3a6688 100%);animation:wfWarp .62s ease-in-out forwards}
+#wreckfx.warp b{color:#eaffff;text-shadow:0 0 22px #3fe0ff,0 4px 0 #0006;font-size:clamp(30px,6vw,64px);animation:wfCheck .9s ease-out forwards}
+#wreckfx.warp span{animation:wfCheck .9s ease-out forwards}
+body.warping #road{filter:blur(4px) saturate(1.9) brightness(1.35) hue-rotate(-12deg);transition:filter .22s}
+#road{transition:filter .35s}
+@keyframes wfBoom{0%{opacity:1}12%{opacity:.85}40%{opacity:.32}100%{opacity:.12}}
+@keyframes wfWrecked{0%{opacity:0;transform:scale(2.2) skewX(-8deg)}10%{opacity:1;transform:scale(.94) skewX(-8deg)}16%{transform:translateX(-7px) scale(1) skewX(-8deg)}22%{transform:translateX(6px) skewX(-8deg)}28%{transform:none skewX(-8deg)}75%{opacity:1}100%{opacity:0;transform:scale(1.08) skewX(-8deg)}}
+@keyframes wfWarp{0%{opacity:0}45%{opacity:1}100%{opacity:0}}
+@keyframes wfCheck{0%{opacity:0;transform:translateY(12px)}25%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#wreckfx b,#wreckfx span{animation-duration:.01s!important}body.warping #road{filter:none}}

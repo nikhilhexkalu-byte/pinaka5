@@ -1,6 +1,7 @@
 import {createServer} from 'node:http'
 import {readFile, readdir} from 'node:fs/promises'
 import {extname} from 'node:path'
+import {attachLive} from './live.mjs'
 
 const root = new URL('./dist/', import.meta.url)
 const types = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
@@ -27,6 +28,8 @@ const server = createServer(async (req, res) => {
     res.writeHead(500).end('Could not load game file')
   }
 })
+// Online races share the same address: ws(s)://host/live
+attachLive(server)
 const port = Number(process.env.PORT || 4173)
 server.on('error', err => {
   console.error(err.code === 'EADDRINUSE' ? 'Port busy. Close the other server or set PORT to another number.' : err.message)

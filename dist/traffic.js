@@ -1,4 +1,5 @@
 import {rampLane} from './launches.js'
+import {wreck,wreckStep,gates} from './wreck.js'
 import {clamp,rng} from './engine.js'
 import {total,sector,shadow,branch,forks,limit,adjacent,separation,stride,transfer} from './route.js'
 const colors=[0xe6ecf1,0xff9a2c,0x296095,0x81191e,0x61746f,0xeee5d1,0x2b2d36]
@@ -58,9 +59,7 @@ export function impact(r,kind,side,force){
   r.events.push({kind:'impact',level:r.hit});r.crashes++
   if(head||force>23){r.boostTimer=0;r.charge=false;p.boosting=false}
   burst(r,p.s+(part===0?1.62:part===1?-1.85:-.69),p.l+side*.89,abs(p.v),r.hit)
-  if(!r.integrity){
-    r.repair=2.35;p.v=0;p.lat=0;p.spin=0;r.boostTimer=0
-  }
+  if(!r.integrity)wreck(r)
 }
 function restore(r,amt){
   r.integrity=min(100,r.integrity+amt)
@@ -82,7 +81,9 @@ export function trafficAI(r,c){
 export function updateWorld(r,dt){
   let p=r.me,rand=r.rng
   for(const k of ['scrape','callTime','grace','boostTimer'])r[k]=max(0,r[k]-dt)
-  if(r.repair>0){
+  gates(r)
+  if(r.wreck)wreckStep(r,dt)
+  else if(r.repair>0){
     r.repair=max(0,r.repair-dt)
     p.v=0;p.lat=0;p.yaw*=.9;p.boosting=false;r.charge=false
     if(!r.repair){

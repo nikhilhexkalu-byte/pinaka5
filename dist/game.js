@@ -18,10 +18,12 @@ import {bonnetHeight} from './coachwork.js'
 import {cars} from './car.js'
 import {Race,approach,format,shifter,pedals} from './race.js'
 import {cockpit,mountCockpit,shift,canGoFull,toggleFull} from './cockpit.js'
+import {mountOnline,populate,update as onlineUpdate,abandon,finished} from './online.js'
+import {fireFX,wreckOverlay,syncOverlay} from './wreck.js'
 import {mount,hud,$,setSound,tagRivals,gpTable} from './hud.js'
 import {AudioDrive} from './sound.js'
 const {PI,sin,cos,min,max,abs}=Math
-let race=new Race(),touring=null,lapCount=3,drawGP,formulaCars,gate
+let fire=null,race=new Race(),touring=null,lapCount=3,drawGP,formulaCars,gate
 const selectedStage=()=>page===4?makeGP(lapCount):page===0?maps[route]:world
 const sound=new AudioDrive(),held=new Set(),touch=new Map()
 let jumpMeshes,fx,env,renderCars,renderScene,ready=false,dirty=true,auto=false,paused=false,flash='',until=0,last=0,lastUI=0,quality=1,frameCount=0,mean=20
@@ -76,6 +78,7 @@ function refresh(){
   dirty=true
 }
 function grid(){
+  if(race.online)abandon()
   clearInputs();clearView();auto=false;list=false;hint='';paused=false;help=false
   $('menu').close();sound.mute()
   race.reset(race.me.paint,selectedStage(),model);race.me.wing=page===4||profile.wing;race.plan=profile.plan;getBest()
@@ -122,6 +125,15 @@ function start(automatic,relay=null){
     auto=automatic;race.start();last=performance.now()
     sound.beep(540,.22);hud(race,'');dirty=true
   }
+}
+function onlineStart(cfg){
+  if(!ready)return
+  if(paused){paused=false;help=false;$('menu').close()}
+  race.online=false;list=false;touring=null
+  page=cfg.gp?4:1
+  if(cfg.gp)lapCount=cfg.laps
+  grid();start(false)
+  populate(race);hud(race,'');dirty=true
 }
 function enterGP(){
   if(!canEnter(race)||paused)return
@@ -175,7 +187,7 @@ function menuText(){
   $('next').hidden=!done||help
   $('next').textContent='Next  ·  '+(next?.title||'Event')
   $('resume').textContent=over?'Retry':home?'Back':'Resume'
-  $('restart').hidden=over||home
+  $('restart').hidden=over||home||!!race.online
   $('backHome').hidden=home||help
   $('help').textContent=help?(home?'Settings':'Back'):'Controls'
   choices()
@@ -194,6 +206,7 @@ function reset(){
  if(!home)start(true)
 }
 function finish(){
+  if(race.online){finished(race);clearInputs();dirty=true;return}
   const q=race.quest,e=q?.e,run=race.run
   if(run&&!race.failed){
     run.distance+=race.end-race.startAt
@@ -406,11 +419,14 @@ function render(){
     const gap=gp?relative(c,p):c.s-p.s
     if(c!==p&&(gap>(env.hardware?240:170)||gap<-(inspect?140:8)))continue
     const lod=mirror||(c!==p&&(abs(gap)>(gp?20:12)||(!env.hardware&&!still)))
-    vehicle(c,c.flightFrame?stuntPose(c):pose(c.s,c.l,c.yaw+c.twist,c.path),lod,c===p&&mode===2&&!home)
+    const placed=c.flightFrame?stuntPose(c):pose(c.s,c.l,c.yaw+c.twist,c.path)
+    if(c.hover)placed.elements[13]+=c.hover
+    vehicle(c,placed,lod,c===p&&mode===2&&!home)
   }
    if(!mirror){
      if(!gp)tyres(race,camera,clock)
      fx.debris(race,camera)
+     fire?.(race,camera)
    }
   },clock)
   precip(race,camera,fov,clock)
@@ -426,9 +442,10 @@ function frame(t){
       }
     }
     if(!pointer&&!(page===3&&race.state==='grid')&&(abs(orbit)>.001||abs(tilt)>.001)){orbit*=Math.exp(-dt*7);tilt*=Math.exp(-dt*7);dirty=true}
+    if(race.cine&&!pointer){orbit=race.cine.orbit;tilt=race.cine.tilt;dirty=true}
     if(race.state==='race'||race.state==='ready'){
-      let k=keys(),iter=Math.ceil(dt*120),count=Math.ceil(race.count)
-      for(let i=0;i<iter;i++)race.step(dt/iter,k)
+      let k=keys(),sdt=dt*(race.timeScale||1),iter=Math.ceil(sdt*120),count=Math.ceil(race.count)
+      for(let i=0;i<iter;i++)race.step(sdt/iter,k)
       if(iter)ramPending=false
       if(Math.ceil(race.count)!==count)sound.beep(race.count>0?540:1050,race.count>0?.21:.52)
       shake=race.hit*sin(performance.now()*.115)
@@ -441,6 +458,8 @@ function frame(t){
       else dirty=true
     }
   }
+  if(race.online&&onlineUpdate(race,dt))dirty=true
+  syncOverlay(race)
   if(flash&&t>until){flash='';dirty=true}
   if(dirty){
     let before=performance.now()
@@ -460,9 +479,17 @@ function frame(t){
 async function run(){
   mount();controls()
   mountCockpit({speed:()=>race.me.v,announce:t=>announce(t,1400),onTouch:k=>{if(k==='lever')auto=false}})
+  wreckOverlay()
+  mountOnline({
+    start:onlineStart,
+    lobby:()=>grid(),
+    profile:()=>({name:race.driver,model,paint:race.me.paint,wing:race.me.wing}),
+    setName:v=>{race.driver=shortName(v);save('veloraDriver',race.driver);refresh()},
+    announce:(t,ms)=>announce(t,ms)
+  })
   env=await engine($('road'))
   await materials(env)
-  renderScene=scene(env);renderCars=cars(env);fx=effects(env);tyres=spray(env);precip=rainfall($('weather'))
+  renderScene=scene(env);renderCars=cars(env);fx=effects(env);fire=fireFX(env,env.hardware);tyres=spray(env);precip=rainfall($('weather'))
   targets=markers(env);jumpMeshes=jumpModels(env);gate=pitEntry(env);grid();render()
   ready=true;dirty=false
   $('loading').style.opacity=0;setTimeout(()=>$('loading').remove(),300)

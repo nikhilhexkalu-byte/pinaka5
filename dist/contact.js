@@ -19,6 +19,12 @@ export function target(r,c=r.me,dir=0){
  return best
 }
 function say(r,t,span=1.15){r.callout=t;r.callTime=span}
+// Online play listens for knockouts between players
+export const contactHooks={knock:null}
+export function struck(r,attacker,victim,direction,force){
+ if(victim.guard||victim.spinTime||victim.finish||r.repair&&victim===r.me)return
+ knock(r,attacker,victim,direction,force)
+}
 function lunge(c,d){
  c.ram=.46
  c.cooldown=c.id?6.8+c.id*.47:3.25
@@ -49,7 +55,7 @@ export function combat(r,keys,dt){
  r.ramHeld=!!keys.ram
  if(!r.stage.world||r.time<4.5)return
  for(const c of r.cars.slice(1)){
-   if(c.finish||!ready(r,c))continue
+   if(c.finish||c.remote||!ready(r,c))continue
    if(c.threat){
      if(!c.warning){
        let d=c.threat;c.threat=null
@@ -99,6 +105,8 @@ function knock(r,attacker,victim,direction,force){
    if(r.callTime<=0)say(r,drivers[attacker.id]+' knocked '+drivers[victim.id],.94)
  }
  if(abs(player.s-victim.s)<72)burst(r,victim.s,victim.l,victim.v,.8,victim)
+ victim.burn=2.4
+ contactHooks.knock?.(r,attacker,victim,direction,force)
 }
 export function contacts(r){
  const p=r.me
