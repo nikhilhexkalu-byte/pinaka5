@@ -16,7 +16,8 @@ import {scene} from './scenery.js'
 import {city,at,pose,heading,altitude,bend,half,stages,dirt,world,branch} from './route.js'
 import {bonnetHeight} from './coachwork.js'
 import {cars} from './car.js'
-import {Race,approach,format} from './race.js'
+import {Race,approach,format,shifter,pedals} from './race.js'
+import {cockpit,mountCockpit,shift} from './cockpit.js'
 import {mount,hud,$,setSound,tagRivals,gpTable} from './hud.js'
 import {AudioDrive} from './sound.js'
 const {PI,sin,cos,min,max,abs}=Math
@@ -46,7 +47,15 @@ try{
 const save=(k,v)=>{try{localStorage[k]=v}catch{}}
 let ramPending=false
 const pressed=k=>held.has(k)||Array.from(touch.values()).includes(k)
-const keys=()=>({turn:Number(pressed('right'))-Number(pressed('left')),gas:pressed('gas')||auto||pressed('boost'),brake:pressed('brake'),boost:pressed('boost'),slide:pressed('slide'),ram:ramPending||pressed('ram')})
+// Pedals and the P-R-N-D selector act like a real automatic: brake never reverses, R reverses on the throttle
+function keys(){
+  const v=race.me.v,g=shifter.gear
+  const turn=clamp(cockpit.turn+Number(pressed('right'))-Number(pressed('left')),-1,1)
+  const throttle=pressed('gas')||pressed('boost')||auto&&g==='D',pedal=pressed('brake')
+  const {gas,brake}=pedals(v,g,throttle,pedal)
+  shifter.rev=throttle&&(g==='N'||g==='P')?1:0
+  return {turn,gas,brake,boost:g==='D'&&pressed('boost'),slide:pressed('slide'),ram:ramPending||pressed('ram'),gear:g}
+}
 function announce(text,duration=1150){flash=text;until=performance.now()+duration;dirty=true}
 const selected=()=>events[route][job]
 function paint(c){
@@ -262,6 +271,8 @@ function controls(){
       held.add(k)
       if(k==='gas'||k==='boost')start(false)
     }
+    if(e.code==='KeyQ'&&race.state!=='grid')shift(-1)
+    if(e.code==='KeyE'&&race.state!=='grid')shift(1)
     if(e.code==='Escape'||e.code==='KeyP')pause()
     if(e.code==='KeyF')enterGP()
     if(e.code==='KeyC')switchCam((mode+1)%3)
@@ -448,6 +459,7 @@ function frame(t){
 }
 async function run(){
   mount();controls()
+  mountCockpit({speed:()=>race.me.v,announce:t=>announce(t,1400),onTouch:k=>{if(k==='lever')auto=false}})
   env=await engine($('road'))
   await materials(env)
   renderScene=scene(env);renderCars=cars(env);fx=effects(env);tyres=spray(env);precip=rainfall($('weather'))

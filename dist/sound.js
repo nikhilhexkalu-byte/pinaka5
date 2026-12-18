@@ -1,7 +1,7 @@
 import {rain,wet,dirt,shadow,city,railStops,trainX,harbor} from './route.js'
 import {fallsVolume} from './cascades.js'
 import {gearGP} from './grandprix.js'
-import {drivetrain} from './race.js'
+import {drivetrain,shifted} from './race.js'
 export class AudioDrive {
   constructor(){this.enabled=true;this.ctx=null}
   activate(){
@@ -78,7 +78,7 @@ export class AudioDrive {
   tick(race,skid,clock=race.time){
     if(!this.ctx||!this.enabled)return
     for(const event of race.events)this.effect(event)
-    const car=race.me,t=this.ctx.currentTime,v=Math.abs(car.v),rev=race.state==='ready'?.42+.07*Math.sin(t*13):race.stage.gp?gearGP(car.v)[1]:drivetrain(car.v,race.gas)[1]
+    const car=race.me,t=this.ctx.currentTime,v=Math.abs(car.v),rev=race.state==='ready'?.42+.07*Math.sin(t*13):shifted(race.stage.gp?gearGP(car.v):drivetrain(car.v,race.gas))[1]
     let set=(target,n)=>target.setTargetAtTime(n,t,.055)
     const storm=rain(car.s,car.path),loose=dirt(car.s,car.path),speed=Math.min(1,v/42)
     const falls=race.stage.gp?0:fallsVolume(car.s,car.path)

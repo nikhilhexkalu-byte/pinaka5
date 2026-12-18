@@ -19,12 +19,13 @@ Select Formula GP, enter a driver name, choose 1, 3 or 5 laps and press Start GP
 | Accelerate or brake | W or S, up or down |
 | Steer | A or D, left or right |
 | Boost or ERS | Shift |
+| Gear up toward P / down toward D | Q / E |
 | Change camera | C |
 | Pause | Esc or P |
 | Restart | R |
 | Sound | M |
 
-Touch controls appear on mobile. Driver names and race progress are saved in the browser. A new local address starts with its own save data.
+On phones the game runs in landscape with a cockpit: drag the steering wheel to steer (it self-centres when you let go), press the GAS and BRAKE pedals, and slide the P R N D gear lever. The gearbox works like a real automatic: the brake never reverses, select R and press GAS to reverse, N and P only rev the engine, and P or R can only be selected once the car has stopped. Driver names and race progress are saved in the browser. A new local address starts with its own save data.
 
 ## Source and tests
 

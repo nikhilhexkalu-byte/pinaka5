@@ -17,10 +17,27 @@ export function drivetrain(v,gas){
   if(g<0)g=5
   return [v<=.4?'N':g+1,clamp((v/[14,25,37,49,62,82][g])*.86+.08+(gas?.055:0),.1,1)]
 }
+// Automatic gear selector (P R N D) shared by the cockpit, HUD and engine sound
+export const shifter={gear:'D',rev:0}
+export function shifted([g,rpm]){
+  const s=shifter.gear
+  if(s==='P'||s==='N')return [s,.1+shifter.rev*.78]
+  if(s==='R')return ['R',g==='R'?rpm:.12+shifter.rev*.2]
+  return [g==='N'||g==='R'?'D':g,rpm]
+}
+// Pedals through an automatic gearbox: the brake never reverses, R reverses on the throttle, P holds the car
+export function pedals(v,gear,throttle,brakePedal){
+  let gas=false,brake=false
+  const hold=()=>{if(v>.3)brake=true;else if(v< -.3)gas=true}
+  if(brakePedal||gear==='P')hold()
+  else if(throttle){if(gear==='D')gas=true;else if(gear==='R')brake=true}
+  return {gas,brake}
+}
 const stageProgress=r=>r.me.s-(r.stage.end?r.startAt:0)
 export class Race{
   constructor(){this.reset(garage[0].paint)}
   reset(paint,stage=this.stage||stages[0],model=0){
+    shifter.gear='D';shifter.rev=0
     this.stage=stage;this.startAt=stage.start;this.end=stage.end||total
     const line=stage.start
     this.jumps=0;this.airMetres=0;this.perfect=0;this.ramHeld=false;this.safeUntil=7;this.choices=[];this.crossings=0

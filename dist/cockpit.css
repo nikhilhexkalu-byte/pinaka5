@@ -1,0 +1,94 @@
+/* Touch cockpit: steering wheel on the left, gear lever and pedals on the right */
+.ck-wheel,.ck-lever{display:none}
+body.cockpit{
+  --wheel:clamp(118px,45vh,205px);
+  --gasW:clamp(50px,7vw,70px);--gasH:calc(var(--wheel)*.8);
+  --brakeW:clamp(66px,9.6vw,98px);--brakeH:calc(var(--wheel)*.54);
+  --leverW:clamp(48px,6.4vw,60px);
+  --ckBottom:max(12px,env(safe-area-inset-bottom));
+  --ckGap:clamp(8px,1.4vw,14px);
+}
+body.cockpit .controls{
+  display:block!important;position:absolute!important;top:auto!important;
+  left:max(2.6vw,env(safe-area-inset-left))!important;right:max(2.6vw,env(safe-area-inset-right))!important;
+  bottom:var(--ckBottom)!important;height:var(--wheel);pointer-events:none;touch-action:none;gap:0!important
+}
+body.cockpit .controls>*{pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.cockpit .controls .pedal{position:absolute!important;margin:0!important;order:0!important;left:auto!important;top:auto!important}
+body.cockpit .controls .pedal[data-k=left],body.cockpit .controls .pedal[data-k=right]{display:none!important}
+
+/* Steering wheel */
+body.cockpit .ck-wheel{display:block;position:absolute;left:0;bottom:0;width:var(--wheel);height:var(--wheel);border-radius:50%;cursor:grab}
+.ck-rim{width:100%;height:100%;will-change:transform;filter:drop-shadow(0 6px 14px #000a)}
+.ck-rim svg{width:100%;height:100%;display:block}
+.ck-wheel.held .ck-rim{filter:drop-shadow(0 6px 14px #000a) drop-shadow(0 0 10px #ff6a2a55)}
+
+/* Pedals */
+body.cockpit .controls .pedal[data-k=gas],body.cockpit .controls .pedal[data-k=brake]{
+  bottom:0!important;border-radius:12px 12px 16px 16px!important;border:1px solid #ffffff38!important;
+  background:repeating-linear-gradient(180deg,#0000 0 8px,#0000006b 8px 12px),linear-gradient(90deg,#3c414b,#70767f 48%,#3a3f48)!important;
+  box-shadow:0 8px 18px #0009,inset 0 2px 0 #ffffff40,inset 0 -3px 0 #0006!important;
+  transform-origin:50% 100%;transform:perspective(260px) rotateX(0deg);transition:transform .07s,filter .07s!important;
+  flex-direction:column;justify-content:flex-end!important;padding-bottom:7px;filter:none!important;backdrop-filter:none!important
+}
+body.cockpit .controls .pedal[data-k=gas]{right:0!important;width:var(--gasW)!important;height:var(--gasH)!important;border-bottom:4px solid #ff5a1f!important}
+body.cockpit .controls .pedal[data-k=brake]{right:calc(var(--gasW) + var(--ckGap))!important;width:var(--brakeW)!important;height:var(--brakeH)!important;border-bottom:4px solid #e8333a!important}
+body.cockpit .controls .pedal[data-k=gas] svg,body.cockpit .controls .pedal[data-k=brake] svg{display:none}
+body.cockpit .controls .pedal[data-k=gas]:after,body.cockpit .controls .pedal[data-k=brake]:after{
+  font:800 11px Barlow,Arial,sans-serif;letter-spacing:.16em;color:#fff;background:#0009;border-radius:4px;padding:2px 5px
+}
+body.cockpit .controls .pedal[data-k=gas]:after{content:'GAS';color:#ffb08a}
+body.cockpit .controls .pedal[data-k=brake]:after{content:'BRAKE';color:#ff9a9e}
+body.cockpit .controls .pedal[data-k=gas].pressed,body.cockpit .controls .pedal[data-k=brake].pressed{
+  transform:perspective(260px) rotateX(24deg) translateY(2px)!important;filter:brightness(.82)!important
+}
+
+/* Nitro, drift and ram sit above the pedals */
+body.cockpit .controls .pedal[data-k=boost],body.cockpit .controls .pedal[data-k=slide],body.cockpit .controls .pedal[data-k=ram]{
+  width:46px!important;height:46px!important;font-size:13px
+}
+body.cockpit .controls .pedal[data-k=boost]{right:calc((var(--gasW) - 46px)/2)!important;bottom:calc(var(--gasH) + 10px)!important}
+body.cockpit .controls .pedal[data-k=slide]{right:calc(var(--gasW) + var(--ckGap) + (var(--brakeW) - 46px)/2)!important;bottom:calc(var(--brakeH) + 10px)!important}
+body.cockpit .controls .pedal[data-k=ram]{right:calc(var(--gasW) + var(--ckGap) + (var(--brakeW) - 46px)/2)!important;bottom:calc(var(--brakeH) + 64px)!important}
+body.cockpit .controls .pedal[data-k=slide]:after,body.cockpit .controls .pedal[data-k=ram]:after{font-size:9px!important}
+
+/* Gear lever P R N D */
+body.cockpit .ck-lever{
+  display:flex;flex-direction:column;position:absolute;bottom:0;
+  right:calc(var(--gasW) + var(--brakeW) + var(--ckGap)*2);
+  width:var(--leverW);height:calc(var(--wheel)*.92);padding:5px;gap:4px;box-sizing:border-box;
+  background:linear-gradient(#1b1f27e6,#0d1016ee);border:1px solid #ffffff2e;border-radius:14px;box-shadow:0 8px 18px #0008
+}
+.ck-read{font:800 italic 22px/1 Barlow,Arial,sans-serif;text-align:center;color:#7dffa6;padding:3px 0 2px;border-bottom:1px solid #ffffff1c}
+.ck-lever[data-gear=R] .ck-read{color:#ffc45c}.ck-lever[data-gear=P] .ck-read{color:#ff6b6b}.ck-lever[data-gear=N] .ck-read{color:#fff}
+.ck-slot{flex:1;position:relative;display:grid;grid-template-rows:repeat(4,1fr);border-radius:9px;background:linear-gradient(90deg,#05070a,#151922 50%,#05070a)}
+.ck-slot:before{content:'';position:absolute;left:50%;top:12%;bottom:12%;width:4px;margin-left:-2px;background:#000;border-radius:2px;box-shadow:0 0 0 1px #ffffff14}
+.ck-slot span{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;font:800 14px Barlow,Arial,sans-serif;color:#ffffff66;pointer-events:none}
+.ck-slot span.on{color:#0c0f14}
+.ck-knob{position:absolute;left:3px;right:3px;height:calc(25% - 4px);top:calc(var(--slot,3) * 25% + 2px);border-radius:8px;
+  background:radial-gradient(circle at 50% 30%,#fff,#cfd5de 45%,#8b939f);box-shadow:0 3px 8px #000c,inset 0 -2px 0 #0004;transition:top .11s cubic-bezier(.3,1.4,.6,1)}
+.ck-lever[data-gear=D] .ck-knob{box-shadow:0 3px 8px #000c,0 0 0 2px #4dff88aa}
+.ck-lever[data-gear=R] .ck-knob{box-shadow:0 3px 8px #000c,0 0 0 2px #ffb12eaa}
+.ck-lever[data-gear=P] .ck-knob{box-shadow:0 3px 8px #000c,0 0 0 2px #ff5a5aaa}
+.ck-lever.deny{animation:ckDeny .3s}
+@keyframes ckDeny{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+
+/* Make room on the HUD for the cockpit */
+body.cockpit main{--size:clamp(104px,15vw,140px)}
+body.cockpit .pos{bottom:calc(var(--ckBottom) + var(--wheel) + 6px)!important}
+body.cockpit .mini{bottom:calc(var(--ckBottom) + var(--wheel) + 40px)!important}
+/* Speedometer sits beside the wheel so it never hides the car */
+body.cockpit .meter{bottom:var(--ckBottom)!important;right:auto!important;left:calc(max(2.6vw,env(safe-area-inset-left)) + var(--wheel) + var(--ckGap))!important}
+
+/* Landscape only on phones and tablets */
+#rotate{display:none}
+@media (orientation:portrait) and (pointer:coarse){
+  #rotate{display:flex;position:fixed;inset:0;z-index:50;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+    background:radial-gradient(circle at 50% 40%,#1b2232,#07090e);color:#fff;font:600 15px Barlow,Arial,sans-serif;text-align:center;padding:24px}
+  #rotate b{font:800 italic 26px Barlow,Arial,sans-serif;letter-spacing:.02em}
+  #rotate span{color:#ffffffa8}
+  #rotate button{margin-top:10px;background:#ff5a1f;color:#fff;border:0;border-radius:999px;padding:12px 22px;font:700 15px Barlow,Arial,sans-serif;letter-spacing:.06em}
+  .ck-phone{width:46px;height:78px;border:3px solid #fff;border-radius:9px;position:relative;animation:ckTurn 2.2s ease-in-out infinite;margin-bottom:12px}
+  .ck-phone i{position:absolute;left:50%;bottom:5px;width:12px;height:3px;margin-left:-6px;background:#fff;border-radius:2px}
+}
+@keyframes ckTurn{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}

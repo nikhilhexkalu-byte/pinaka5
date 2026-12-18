@@ -1,0 +1,9 @@
+{
+  "name": "Velora",
+  "short_name": "Velora",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#121419",
+  "theme_color": "#121419"
+}

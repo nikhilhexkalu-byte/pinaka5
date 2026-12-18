@@ -9,7 +9,7 @@ import {district,forks,sector} from './route.js'
 import {objective,names,maps} from './tour.js'
 import {paints} from './car.js'
 import {at,zone,total,heading,branch,stages,nextFork,adjacent,separation} from './route.js'
-import {format,drivetrain} from './race.js'
+import {format,drivetrain,shifted} from './race.js'
 const paths={
  eclipse:'M16 4A9 9 0 1 0 20 8M18 2V10M14 6H22M14 14A5 5 0 0 0 9 7A6 6 0 1 0 17 15',
  alpine:'M2 20L9 6L12 11L15.5 4L22 20ZM7 10L9 12L11 10M13 9L16 12L18 10',
@@ -256,7 +256,7 @@ function guidance(r){
 }
 export function hud(r,flash){
   const gp=!!r.stage.gp
-  let p=r.me,[gear,rpm]=gp?gearGP(p.v):drivetrain(p.v,r.gas)
+  let p=r.me,[gear,rpm]=shifted(gp?gearGP(p.v):drivetrain(p.v,r.gas))
   document.body.classList.toggle('gp',gp)
   $('edges').classList.toggle('boost',!!r.charge);$('edges').style.setProperty('--impact',Math.max(0,r.hit*.56));content('rank',r.rank);content('loc',gp?locationGP(p.s):zone(p.s,p.path));content('clock',format(r.time));content('gear',gear)
   content('speed',Math.round(3.6*Math.abs(p.v)))
