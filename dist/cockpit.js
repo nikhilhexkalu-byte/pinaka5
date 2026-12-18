@@ -122,22 +122,77 @@ function loop(now){
   requestAnimationFrame(loop)
 }
 
-// Landscape: try fullscreen and orientation lock on the first touch, and ask to rotate in portrait
-function landscape(){
-  const go=()=>{
-    const d=document.documentElement
-    const lock=()=>screen.orientation?.lock?.('landscape').catch(()=>{})
-    if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen({navigationUI:'hide'}).then(lock,lock)
-    else lock()
+// Full screen: Android and iPad have the Fullscreen API. iPhone Safari only allows it for videos,
+// so on iPhone the game goes full screen as a Home Screen web app instead.
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true
+const iPhone=/iPhone|iPod/.test(navigator.userAgent)
+const fullscreenAPI=()=>!iPhone&&!!(document.fullscreenEnabled||document.webkitFullscreenEnabled)
+const isFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)
+const homeScreenOnly=()=>!standalone()&&!fullscreenAPI()&&navigator.maxTouchPoints>0
+const lockLandscape=()=>Promise.resolve().then(()=>screen.orientation.lock('landscape')).catch(()=>{})
+const saved=k=>{try{return localStorage[k]==='1'}catch{return false}}
+const remember=k=>{try{localStorage[k]='1'}catch{}}
+
+export const canGoFull=()=>!standalone()&&(fullscreenAPI()||homeScreenOnly())
+export async function toggleFull(){
+  if(homeScreenOnly()){guide();return}
+  const d=document.documentElement
+  try{
+    if(isFull())await (document.exitFullscreen||document.webkitExitFullscreen).call(document)
+    else{await (d.requestFullscreen||d.webkitRequestFullscreen).call(d,{navigationUI:'hide'});lockLandscape()}
+  }catch{}
+}
+
+const shareIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M8 10H5v11h14V10h-3"/></svg>'
+const addIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>'
+const dotsIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>'
+let guideEl,tipEl
+function guide(){
+  if(!guideEl){
+    const chrome=/CriOS|EdgiOS|FxiOS/.test(navigator.userAgent)
+    const first=chrome
+      ?`Tap ${shareIcon} <b>Share</b> in the address bar`
+      :`Tap ${dotsIcon} next to the address bar, then ${shareIcon} <b>Share</b>`
+    guideEl=el('div','',`<div class="ck-sheet" role="dialog" aria-modal="true" aria-labelledby="ckGuideTitle">
+      <img src="apple-touch-icon.png" alt="" width="58" height="58">
+      <b id="ckGuideTitle">Play full screen on iPhone</b>
+      <p>iPhone only allows full screen for apps on the Home Screen. Add Velora once and it opens like an app.</p>
+      <ol><li>${first}</li><li>${addIcon} Tap <b>Add to Home Screen</b></li><li>Keep <b>Open as Web App</b> on, tap <b>Add</b>, then open Velora from your Home Screen</li></ol>
+      <button type="button">Got it</button></div>`)
+    guideEl.id='homeGuide'
+    guideEl.querySelector('button').onclick=()=>{guideEl.hidden=true;remember('veloraHomeTip');tipEl&&(tipEl.hidden=true)}
+    guideEl.onclick=e=>{if(e.target===guideEl)guideEl.hidden=true}
+    document.body.append(guideEl)
   }
+  guideEl.hidden=false
+}
+
+// Landscape: go full screen on the first touch where the browser allows it, and ask to rotate in portrait
+function landscape(){
   const rotate=el('div','',`<div class="ck-phone"><i></i></div><b>Rotate your phone</b><span>Velora plays in landscape</span><button type="button">Play full screen</button>`)
   rotate.id='rotate'
-  rotate.querySelector('button').onclick=go
+  const button=rotate.querySelector('button')
+  button.hidden=!canGoFull()
+  button.onclick=()=>toggleFull()
   document.body.append(rotate)
+  if(homeScreenOnly()&&!saved('veloraHomeTip')){
+    // iPhone in the browser: a small tip in the lobby that opens the Home Screen guide
+    tipEl=el('div','',`<button type="button" class="ck-tipOpen">${addIcon}<span>Full screen on iPhone</span></button><button type="button" class="ck-tipClose" aria-label="Hide tip">×</button>`)
+    tipEl.id='homeTip'
+    tipEl.querySelector('.ck-tipOpen').onclick=()=>guide()
+    tipEl.querySelector('.ck-tipClose').onclick=()=>{tipEl.hidden=true;remember('veloraHomeTip')}
+    document.body.append(tipEl)
+    const lobby=document.getElementById('lobby')
+    const sync=()=>{tipEl.classList.toggle('away',!!lobby?.hidden)}
+    if(lobby)new MutationObserver(sync).observe(lobby,{attributes:true,attributeFilter:['hidden']})
+    sync()
+  }
   let first=true
   window.addEventListener('pointerdown',e=>{
     if(!first||e.pointerType!=='touch')return
-    first=false;go()
+    first=false
+    if(standalone())lockLandscape()
+    else if(fullscreenAPI()&&!isFull())toggleFull()
   },{capture:true})
 }
 

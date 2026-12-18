@@ -5,7 +5,7 @@ import {extname} from 'node:path'
 const root = new URL('./dist/', import.meta.url)
 const types = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
   '.js':'text/javascript; charset=utf-8','.wasm':'application/wasm','.webp':'image/webp',
-  '.woff2':'font/woff2','.txt':'text/plain; charset=utf-8','.webmanifest':'application/manifest+json'}
+  '.woff2':'font/woff2','.txt':'text/plain; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png'}
 const files = new Set((await readdir(root,{withFileTypes:true})).filter(f => f.isFile()).map(f => f.name))
 const server = createServer(async (req, res) => {
   const path = req.url.split('?')[0]

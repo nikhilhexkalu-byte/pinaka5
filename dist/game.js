@@ -17,7 +17,7 @@ import {city,at,pose,heading,altitude,bend,half,stages,dirt,world,branch} from '
 import {bonnetHeight} from './coachwork.js'
 import {cars} from './car.js'
 import {Race,approach,format,shifter,pedals} from './race.js'
-import {cockpit,mountCockpit,shift} from './cockpit.js'
+import {cockpit,mountCockpit,shift,canGoFull,toggleFull} from './cockpit.js'
 import {mount,hud,$,setSound,tagRivals,gpTable} from './hud.js'
 import {AudioDrive} from './sound.js'
 const {PI,sin,cos,min,max,abs}=Math
@@ -245,8 +245,8 @@ function controls(){
   $('enterGP').onclick=enterGP
   $('help').onclick=()=>{help=!help;menuText()}
   $('menu').oncancel=e=>{e.preventDefault();if(race.state!=='finish')resume();else backHome()}
-  $('full').hidden=!document.fullscreenEnabled
-  $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('full').hidden=true}}
+  $('full').hidden=!canGoFull()
+  $('full').onclick=()=>toggleFull()
   document.onfullscreenchange=()=>$('full').textContent=document.fullscreenElement?'Exit full':'Full screen'
   document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>switchCam(+b.dataset.mode))
   document.querySelectorAll('[data-paint]').forEach(b=>b.onclick=()=>{

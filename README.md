@@ -25,7 +25,7 @@ Select Formula GP, enter a driver name, choose 1, 3 or 5 laps and press Start GP
 | Restart | R |
 | Sound | M |
 
-On phones the game runs in landscape with a cockpit: drag the steering wheel to steer (it self-centres when you let go), press the GAS and BRAKE pedals, and slide the P R N D gear lever. The gearbox works like a real automatic: the brake never reverses, select R and press GAS to reverse, N and P only rev the engine, and P or R can only be selected once the car has stopped. Driver names and race progress are saved in the browser. A new local address starts with its own save data.
+On phones the game runs in landscape with a cockpit: drag the steering wheel to steer (it self-centres when you let go), press the GAS and BRAKE pedals, and slide the P R N D gear lever. The gearbox works like a real automatic: the brake never reverses, select R and press GAS to reverse, N and P only rev the engine, and P or R can only be selected once the car has stopped. Android and iPad go full screen on the first touch. iPhone Safari does not allow full screen for web pages, so on iPhone use Share, then Add to Home Screen, and open Velora from the Home Screen; the game shows these steps itself. Driver names and race progress are saved in the browser. A new local address starts with its own save data.
 
 ## Source and tests
 
