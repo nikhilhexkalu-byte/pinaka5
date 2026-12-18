@@ -1,0 +1,35 @@
+# Velora V11
+
+## Play on your computer
+
+1. Extract the whole ZIP. Open a terminal in the Velora-V11 folder.
+2. With Node.js 18 or newer installed, run `npm start`. The game and its libraries are bundled, so you can skip the install step.
+3. Open [Velora](http://127.0.0.1:4173/) in a modern browser. Stop the server with Ctrl+C.
+
+If you have Python 3, you can also use `python3 -m http.server 4173 --bind 127.0.0.1 --directory dist` from the same folder. On Windows, use `py -m http.server 4173 --bind 127.0.0.1 --directory dist`.
+
+Use a local server because the browser needs HTTP to load the game modules and WebAssembly. To host on a static site, publish the contents of `dist` with `index.html` at the web root.
+
+## Formula GP
+
+Select Formula GP, enter a driver name, choose 1, 3 or 5 laps and press Start GP. The first orange ramp is on the right. Enter at 108 km/h or faster. Aim for the middle of the tyre and land between the cyan lines to earn ERS. Take the flat lane to skip a jump. Follow the yellow arrows to avoid the tyre barriers. Tap Live to toggle the full standings.
+
+| Action | Key |
+| --- | --- |
+| Accelerate or brake | W or S, up or down |
+| Steer | A or D, left or right |
+| Boost or ERS | Shift |
+| Change camera | C |
+| Pause | Esc or P |
+| Restart | R |
+| Sound | M |
+
+Touch controls appear on mobile. Driver names and race progress are saved in the browser. A new local address starts with its own save data.
+
+## Source and tests
+
+The editable game modules and the playable build share the same `dist` directory. Start with `game.js`, `hub.js` and `hud.js`. Formula GP uses `porto.js`, `gptrack.js`, `grandprix.js`, `gp-stunts.js`, `gp-show.js` and `singleseater.js`.
+
+Run `node test-gp-stunts.mjs` to check jumps and tyre collisions, or `node test-porto.mjs` to test the full circuit. The other test scripts can also be run directly with Node.
+
+The compiled `dist/pipeline.wasm` is included. If you edit `pipeline.c`, use Zig 0.13.0 and run `sh compile.sh` to rebuild it. Third-party licenses are included in `dist`.

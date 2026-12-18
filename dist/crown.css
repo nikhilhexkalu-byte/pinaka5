@@ -1,0 +1,133 @@
+/* Crown Coast course navigator */
+#lobby{--hot:#ff5c26}
+#lobby .circuit{position:absolute;left:var(--space);right:max(var(--space),env(safe-area-inset-right));bottom:max(3.6vh,env(safe-area-inset-bottom));display:block;text-shadow:0 2px 7px #000;text-align:left}
+.circuit .lineup{gap:14px;color:#e6ebf3;text-transform:uppercase;font-size:clamp(10px,1vw,16px);letter-spacing:.09em}
+.circuit .lineup>i{width:4px;height:4px;border-radius:50%;background:#ff6e45}
+#lobby .circuit:hover .hat{color:#ff966d}
+.atlas{height:clamp(83px,12.9vh,166px);width:100%;position:relative}
+#lobby .atlas .roadArt{position:absolute;top:1%;width:100%;height:61%;filter:drop-shadow(0 0 9px #ffa45644)}
+.waypoint{position:absolute;top:0;transform:translateX(-50%);min-width:13%;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:.42vh;text-align:center}
+.waypoint b{font:var(--heading);font-size:clamp(13px,1.46vw,26px);text-transform:uppercase;line-height:1}
+.waypoint small{font-size:clamp(11px,.94vw,16px);color:#c2c7d2;letter-spacing:.035em}
+.rings{display:flex;align-items:center;margin-bottom:.35vh}
+.rings img{height:clamp(42px,7.3vh,110px);aspect-ratio:1;object-fit:cover;border:2px solid #f5f7ffdc;border-radius:50%;box-shadow:0 0 0 4px #080e1b,0 8px 25px #000a}
+.waypoint:first-of-type .rings img{border-color:#ff6a31}
+.rings img+img{margin-left:-1.6vh;border-color:#6be7d8}
+#lobby .play svg:first-child,#lobby .play svg:only-child{margin:0}
+#lobby .missionName>svg{color:#ff8154}
+.routePlan{width:min(990px,94vw)}
+.routePlan h2{margin-bottom:10px}
+.routePlan>p{color:#ccd1d8;font-size:16px;line-height:1.45}
+.junctions{display:grid;grid-template-columns:1fr 1fr;gap:9px 24px;margin:21px 0}
+.junction{display:grid;grid-template-columns:57px 1fr 1fr;gap:5px;align-items:center}
+.junction>span{display:flex;flex-direction:column;gap:3px;font:var(--heading);font-size:19px}
+.junction small{font:600 11px Barlow,sans-serif;color:#c5cad5}
+#lobby .junction button{display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding:7px 9px;background:#ffffff09;border-radius:7px;gap:1px;font-size:15px;border:1px solid #fff2}
+#lobby .junction button:hover{background:#ffffff16}
+#lobby .junction .planned{border-color:#ff703a;background:#f9510c28}
+#lobby .junction .planned small{color:#ffaa84}
+.routePlan .raceActs{justify-content:flex-end}
+.garage h1{font-size:min(4.8vw,7.6vh);min-height:1.85em;display:flex;align-items:flex-end;max-width:9.8em}
+.switcher,.carData{display:flex;align-items:center;gap:1.45vw}
+.switcher .trim{min-width:133px;text-align:center;text-transform:uppercase;letter-spacing:.08em;font-size:14px}
+.carData{gap:2.75vw}
+.carData span{display:grid;gap:4px}
+.carData small{font-size:12px;color:#c6ccd5;letter-spacing:.09em;text-transform:uppercase}
+.carData b{font:var(--heading);font-size:clamp(17px,1.4vw,24px)}
+.garage p{margin:0;min-height:1.25em}
+.garage .raceActs{margin-top:12px}
+#combat{position:absolute;top:calc(var(--top) + 68px);right:max(var(--pad),env(safe-area-inset-right));text-align:right;display:grid;gap:4px;padding:10px 15px;background:#091320c9;border:1px solid #fff2;border-radius:10px;min-width:146px}
+#ko{font:var(--heading);font-size:26px}
+#strike{font-size:13px;letter-spacing:.04em;color:#dbe4ec}
+#strike:before{content:'X';display:inline-block;margin-right:7px;border:1px solid #fff8;background:#fff2;border-radius:4px;padding:1px 5px;color:white}
+#combat.within{border-color:#ffbe6c;background:#802601e6}
+.pedal[data-k=ram]{position:absolute;right:7.8vw;bottom:calc(100% + 8px);width:54px;height:54px;color:#ffbe85;flex-direction:column;border-color:#ff955b88}
+.pedal[data-k=ram]:after{content:'RAM';font-size:10px;letter-spacing:.05em}
+.pedal[data-k=ram].within{background:#ff5626;color:#fff;box-shadow:0 0 20px #ff713892}
+.pedal[data-k=ram].recover{opacity:.52}
+@media(min-width:571px) and (max-width:950px),(min-width:571px) and (pointer:coarse){
+ .pedal[data-k=ram]{position:relative;right:auto;bottom:auto;width:clamp(45px,7vw,68px);height:clamp(45px,7vw,68px);order:3}
+ .pedal[data-k=gas]{order:4}
+ #choice{bottom:calc(var(--bottom) + 85px)}
+}
+@media(max-width:1020px),(pointer:coarse){
+ #strike:before{display:none}
+ #combat{top:calc(var(--top) + 50px);min-width:103px;gap:2px;padding:7px 10px}
+ #ko{font-size:20px}#strike{font-size:11px}
+}
+@media(max-aspect-ratio:11/10){
+ #lobby .circuit{bottom:max(3vh,env(safe-area-inset-bottom))}
+ .circuit .lineup{display:none}
+ .atlas{height:min(11vh,18vw)}
+ .rings img{height:min(5.5vh,10vw);border-width:1px;box-shadow:0 0 0 2px #09111b}
+ .waypoint{gap:3px}
+ .waypoint b{font-size:clamp(9px,2.5vw,16px)}
+ .waypoint small{font-size:clamp(9px,2.4vw,14px)}
+ .rings img+img{margin-left:-2.5vw}
+ .intro.garage>h1{min-height:0;font-size:min(7vw,5.5vh);max-width:97vw}
+ .garage .switcher,.garage .carData{width:90vw;position:absolute;left:var(--space);justify-content:space-between}
+ .garage .switcher{top:calc(max(2.4vh,env(safe-area-inset-top)) + 156px)}
+ .garage .carData{bottom:33.6%;padding:0 5vw}
+ .garage>.colors{bottom:11.5vh;gap:min(2.2vw,1.1vh);width:90vw;justify-items:center}
+ .garage .tone{width:min(9.8vw,4.8vh)}
+ .garage>p{bottom:23.9vh;width:90%;text-align:center;font-size:13px}
+ .garage>.raceActs{bottom:max(3.8vh,env(safe-area-inset-bottom))}
+ .carData small{font-size:10px}.carData b{font-size:16px}
+}
+@media(max-width:740px){
+ .junctions{grid-template-columns:1fr;gap:7px;margin:13px 0}
+ .junction{grid-template-columns:51px 1fr 1fr}
+ #lobby .junction button{font-size:13px}
+ .junction small{font-size:10px}
+ .routePlan>p{font-size:13px}
+}
+@media(max-width:570px) and (orientation:portrait){
+ #combat{top:calc(var(--top) + 122px);right:16px}
+ .pedal[data-k=ram]{width:45px;height:45px;right:65px;bottom:calc(100% + 10px)}
+ .pedal[data-k=ram] svg{height:18px}
+ #choice{bottom:calc(var(--bottom) + 128px);left:calc(50% - 15px);gap:1px}
+ #choice span{font-size:clamp(9px,2.75vw,12px);padding:7px min(1vw,6px)}
+ #choice #distance{font-size:clamp(9px,2.65vw,12px)}
+ main:has(#choice:not([hidden])) .meter{bottom:calc(var(--bottom) + 158px)}
+ .intro:not(.garage) p{font-size:clamp(12px,3.5vw,15px)}
+ .missionName{bottom:32.5%}
+}
+@media(max-height:720px) and (orientation:portrait){
+ .garage .switcher{top:calc(max(2.4vh,env(safe-area-inset-top)) + 134px)}
+ .garage .carData{bottom:32%}
+ .garage .tone{width:min(9vw,4.5vh)}
+ .garage .switcher .tiny{width:29px;height:29px}
+ .garage>.raceActs{bottom:2.5vh}
+ .garage>p{font-size:11.5px}
+}
+@media(max-height:570px) and (orientation:landscape){
+ #lobby .circuit{bottom:max(3.1vh,env(safe-area-inset-bottom))}
+ .atlas{height:19vh}
+ .rings img{height:10vh;border-width:1px;box-shadow:0 0 0 2px #09111b}
+ .waypoint b{font-size:12px}
+ .waypoint small{font-size:10px}
+ .garage h1{font-size:5.6vh;min-height:0;max-width:50vw}
+ .garage .switcher .tiny{width:29px;height:29px}.switcher .trim{font-size:11px}
+ .garage .carData small{font-size:10px}.garage .carData b{font-size:14px}
+ .garage .tone{width:min(7.5vh,5.2vw)}.garage .raceActs{margin-top:2px}
+ #combat{top:calc(var(--top) + 43px);min-width:95px;padding:5px 7px}
+ .pedal[data-k=ram]{width:clamp(41px,6vw,56px);height:clamp(41px,6vw,56px)}
+ #choice{bottom:calc(var(--bottom) + 58px);font-size:11px}
+}
+@media(max-width:570px) and (orientation:landscape){
+ .pedal[data-k=ram]{bottom:calc(100% + 9px);right:55px}
+}
+@media(max-width:710px) and (orientation:landscape){
+ .waypoint small{display:none}
+ .waypoint b{font-size:11px}
+}
+
+#rivalTags{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#rivalTags span{position:absolute;transform:translate(-50%,-100%);font:italic 800 12px Barlow,sans-serif;letter-spacing:.065em;text-transform:uppercase;border-radius:4px;color:#fff;background:#080e19cd;border-left:3px solid var(--car);padding:3px 7px 3px 6px;text-shadow:0 1px 3px #000;box-shadow:0 1px 6px #0004}
+#rivalTags span::after{content:'';position:absolute;left:calc(50% - 5px);top:100%;border:4px solid transparent;border-top-color:#fff;filter:drop-shadow(0 1px 2px #000a)}
+#rivalTags .locked,#rivalTags .danger{background:#ef4b0b;border-color:#fff;color:white;box-shadow:0 2px 11px #ff87296b}
+#rivalTags .locked::after{border-top-color:#ff5819}
+#rivalTags .danger{background:#c2191e}
+#rivalTags .port::after,#rivalTags .starboard::after{top:50%;left:-11px;transform:translateY(-50%) rotate(90deg);border-top-color:white}
+#rivalTags .starboard::after{left:100%;transform:translateY(-50%) rotate(-90deg)}
+@media(max-width:730px),(max-height:500px){#rivalTags span{font-size:10px;padding:2px 5px 2px 4px}}

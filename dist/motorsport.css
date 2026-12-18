@@ -1,0 +1,170 @@
+/* Track selector and live driving cues */
+.modeTabs{gap:clamp(16px,2.24vw,53px)}
+.gpRoute{position:absolute;bottom:max(3.6vh,env(safe-area-inset-bottom));left:var(--space);right:max(var(--space),env(safe-area-inset-right));display:flex;gap:3vw;align-items:center;justify-content:space-between;padding-top:2vh;border-top:1px solid #ffffff45}
+#lobby .gpRoute>svg{height:min(13vh,12vw);width:auto;filter:drop-shadow(0 1px 12px #ff57104f)}
+.gpOptions,.gpStat{display:grid;gap:1.5vh}
+.gpRoute .hat{color:#cbd2db;letter-spacing:.13em}
+.gpStat strong{font:var(--heading);font-size:clamp(20px,2.24vw,42px);text-transform:uppercase;font-variant-numeric:tabular-nums}
+.lapOptions{display:flex;gap:9px}
+.lapOptions button{font:var(--heading);font-size:clamp(14px,1.29vw,24px);text-transform:uppercase;border:1px solid #fff5;background:#d9e7ff0f;padding:.74em 1.27em;border-radius:7px}
+.lapOptions button[aria-pressed=true]{background:#dd4e1738;border-color:#ff793f;color:#ffab80;box-shadow:inset 0 0 0 1px #ff5722}
+.lapOptions button:hover{border-color:#ffc3a5}
+.gp .mini{mask-image:none}
+.gp #strike:before{display:none}
+.gp #ko{font-variant-numeric:tabular-nums}
+.gp #combat.drs{color:#9affdf;border-color:#3afcc6;background:#042c31dc}
+#guide,#enterGP{position:absolute;bottom:max(calc(var(--bottom) + 7px),6vh);left:50%;transform:translateX(-50%);white-space:nowrap;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#0a101de8;font:var(--heading);text-transform:uppercase;font-size:clamp(15px,1.27vw,25px);letter-spacing:.048em;box-shadow:0 5px 17px #070d193b;--hint:#ff8a44;border-bottom:3px solid var(--hint)}
+#guide span{padding:.66em 1.08em}
+#guide.aligned{--hint:#61ffe6}
+#guide.late{--hint:#ff9891;background:#9e1616ee}
+#guide.late #hintRight{color:white;background:#e72b20}
+#hintLeft{color:var(--hint)}
+#hintRight{background:#ffffff10;border-radius:0 8px 6px 0}
+#aimLine{position:absolute;top:calc(100% + 7px);width:96%;height:6px;background:linear-gradient(to right,#172030df 35.56%,#2cfcd8 35.56% 64.44%,#172030df 64.44%);border-radius:6px;box-shadow:0 1px 8px #05070b66}
+#reticle{position:absolute;top:-4px;width:5px;height:14px;border-radius:2px;background:white;transform:translateX(-50%);box-shadow:0 0 4px black}
+#enterGP{pointer-events:auto;padding:12px 19px;gap:10px;background:#e8400cec;border-color:#ff9c5e}
+#enterGP b{font:600 .81em Barlow;letter-spacing:.05em}
+#enterGP kbd{border:1px solid #fff7;border-radius:4px;padding:.05em .32em}
+@media (min-aspect-ratio:11/10) and (max-width:1130px){
+ .modeTabs{gap:1.7vw}.modeTabs button{font-size:min(1.42vw,15px)}
+ .tools{gap:6px}.tools .starTotal{margin-inline:0}
+}
+@media (max-aspect-ratio:11/10){
+ .modeTabs{gap:4px}.modeTabs button{font-size:clamp(9px,2.91vw,17px);letter-spacing:.017em}
+ .gpRoute{bottom:max(3vh,env(safe-area-inset-bottom));padding-top:1.1vh;gap:1.7vw}
+ .gpStat.layout{display:none}
+ .gpOptions,.gpStat{gap:1vh}
+ .gpRoute .hat{font-size:clamp(9px,2.3vw,15px)}
+ .gpStat strong{font-size:min(3vw,21px)}
+ .lapOptions{gap:6px}.lapOptions button{font-size:3.3vw;padding:.72em 1.04em}
+ #lobby .gpRoute>svg{height:min(15vw,11vh)}
+}
+@media (max-width:950px),(pointer:coarse){
+ #guide,#enterGP{bottom:calc(var(--bottom) + 87px);font-size:13px}
+ #enterGP kbd{display:none}
+}
+@media (max-width:570px) and (orientation:portrait){
+ .gpRoute .gpStat{display:none}
+ .lapOptions button{font-size:3.55vw;padding:.78em 1.06em}
+ .gpOptions{gap:1.3vh}
+ #lobby .gpRoute>svg{height:min(18vw,9vh)}
+ #combat{top:calc(var(--top) + 115px);max-width:41vw;right:max(var(--pad),env(safe-area-inset-right));min-width:0}
+ #ko{font-size:17px}#strike{font-size:10.5px}
+ #vitals{top:calc(var(--top) + 115px);left:var(--pad);transform:none;display:block}
+ #vitals .status+.status{margin-top:4px}
+ #warning{top:calc(var(--top) + 169px)}
+ #guide,#enterGP{font-size:clamp(10px,2.94vw,12px);bottom:calc(var(--bottom) + 131px);left:48%}
+ #guide span{padding:8px 1.9vw}
+ #enterGP{padding:10px 12px;gap:6px}
+ #enterGP svg{width:15px;height:15px}
+ main:has(#guide:not([hidden]),#enterGP:not([hidden])) .meter{bottom:calc(var(--bottom) + 166px)}
+ main:has(#guide:not([hidden]),#enterGP:not([hidden])) .mini{bottom:calc(var(--bottom) + 169px);width:87px}
+ main:has(#guide:not([hidden]),#enterGP:not([hidden])) .pos{bottom:calc(var(--bottom) + 127px)}
+ .message.small{font-size:12px;letter-spacing:.04em;padding:8px 9px}
+}
+@media (max-height:570px) and (orientation:landscape){
+ .modeTabs{gap:1.7vw}.modeTabs button{font-size:clamp(10px,1.4vw,13px)}
+ .topline .starTotal{display:none}
+ .gpRoute{bottom:max(3vh,env(safe-area-inset-bottom));padding-top:1.65vh}
+ .gpRoute .hat{font-size:9px}
+ .lapOptions button{font-size:12px;padding:.55em .98em}
+ .gpStat strong{font-size:min(2.3vw,19px)}
+ #lobby .gpRoute>svg{height:16vh}
+ #guide,#enterGP{bottom:calc(var(--bottom) + 54px);font-size:11px}
+ #enterGP{padding:6px 10px}
+}
+@media (max-width:710px) and (orientation:landscape){
+ .modeTabs{gap:1.35vw;left:52%}
+ .logo strong{display:none}
+ .gpStat.layout{display:none}
+}
+@media (max-height:645px) and (orientation:portrait){
+ #combat,#vitals{top:calc(var(--top) + 101px)}
+ #warning{top:calc(var(--top) + 149px)}
+ #guide,#enterGP{bottom:calc(var(--bottom) + 102px);left:44%}
+ .pedal[data-k=ram]{right:53px}
+}
+.gp .controls .pedal[data-k=boost]{margin-left:auto}
+@media(max-width:570px) and (orientation:portrait){
+ .gp .controls .pedal[data-k=brake]{margin-left:auto}
+}
+@media(orientation:landscape) and (max-height:570px) and (min-width:620px){
+ .gp #guide{bottom:calc(var(--bottom) + 8px);left:47%}
+}
+
+/* Race controls use a native text field so keyboards work on touch screens. */
+.gpDriver{pointer-events:auto}
+.gpDriver input{width:clamp(145px,12vw,222px);font:var(--heading);font-size:clamp(16px,1.29vw,24px);text-transform:uppercase;letter-spacing:.04em;line-height:1.09;color:#fff;background:#071329b3;padding:.73em .86em;outline:0;border:1px solid #ffffff57;border-radius:7px;-webkit-user-select:text;user-select:text;touch-action:manipulation;caret-color:#ff843f}
+.gpDriver input::placeholder{color:#bac2cf}
+.gpDriver input:focus{border-color:#ff7944;background:#101729;box-shadow:0 0 0 2px #ff6d2444}
+.lapOptions button span{white-space:pre}
+.gpDots{display:none}
+.gp .gpDots{display:block}
+#gpOrder,#gpResult{--row:clamp(25px,3.35vh,36px);display:block;font:600 14px Barlow,Arial,sans-serif;font-variant-numeric:tabular-nums;background:linear-gradient(112deg,#08101af5,#111929ce);border:1px solid #e2eeff29;overflow:hidden;border-radius:9px;box-shadow:0 4px 15px #090e172e;text-align:left}
+#gpOrder{position:absolute;left:max(var(--pad),env(safe-area-inset-left));top:calc(var(--top) + clamp(66px,5.6vw,104px) + 83px);width:clamp(198px,15.1vw,260px);z-index:2}
+#gpOrder:focus-visible{outline:2px solid #ffac70}
+#gpResult{margin:12px 0 18px;--row:clamp(22px,3.25vh,30px)}
+.raceTitle,.pilot{display:flex;width:100%;align-items:center;height:var(--row);gap:8px}
+.raceTitle{justify-content:space-between;gap:0;padding:0 11px;color:#dde0ed;font-size:12px;letter-spacing:.075em;text-transform:uppercase;background:#080b14c4}
+.raceTitle b{display:flex;align-items:center;gap:7px;font:var(--heading);font-size:14px;color:#fff}
+#gpOrder .raceTitle b:before{content:'';width:7px;height:7px;border-radius:50%;background:#ff5926;box-shadow:0 0 6px #ff7824af}
+.pilot{border-top:1px solid #f9faff1b;padding:0 10px 0 5px}
+.pilot b{width:18px;text-align:center;font:var(--heading)}
+.pilot i{display:block;width:4px;height:55%;transform:skew(-8deg);background:var(--driver);flex-shrink:0}
+.pilot span:nth-child(3){font:var(--heading);font-size:1.06em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-transform:uppercase}
+.pilot span:last-child{margin-left:auto;white-space:nowrap;color:#ced5e0}
+.pilot.player{background:#075548cc;color:#76ffe2}
+.pilot.player span:last-child{color:#b6ffee}
+#gpOrder[aria-expanded=false] .pilot:not(.near){display:none}
+@media(max-width:1250px){
+ .gpRoute .gpStat.layout{display:none}
+ .gpDriver input{width:144px}
+}
+@media(max-width:770px){
+ .gpRoute .gpStat{display:none}
+ .gpDriver input{width:133px}
+}
+@media(max-width:570px){
+ .lapOptions button span{display:none}
+ .lapOptions button{width:11vw;height:10vw;padding:0}
+ .gpDriver input{width:31vw;height:10vw;padding:0 9px}
+ .gpRoute .hat{font-size:11px;letter-spacing:.065em}
+}
+@media(max-height:570px) and (orientation:landscape){
+ .gpDriver input{height:30px;padding:2px 8px;width:126px}
+}
+@media(max-height:765px),(max-width:970px){
+ #gpOrder{width:clamp(165px,20vw,192px);font-size:13px;--row:23px}
+ #gpOrder[aria-expanded=true]{width:191px;background:#101626fa}
+ #gpOrder .raceTitle{padding:0 8px}
+ #gpOrder .raceTitle b{font-size:12px}
+ #gpOrder .pilot{gap:5px}
+}
+@media(max-width:570px),(max-height:570px) and (orientation:landscape){
+ .gp main>header{display:none}
+ #gpOrder{top:var(--top);width:clamp(119px,24vw,173px);--row:19px;font-size:12px;border-radius:6px}
+ #gpOrder[aria-expanded=false] .pilot span:last-child{display:none}
+ #gpOrder[aria-expanded=false] .raceTitle{letter-spacing:0}
+ #gpOrder .pilot{padding:0 6px 0 3px}
+ #gpOrder[aria-expanded=true]{--row:23px}
+ #gpOrder .raceTitle b{gap:4px}
+ #gpOrder[aria-expanded=false] .raceTitle{padding:0 6px;font-size:10.5px}
+ #gpOrder[aria-expanded=false] .pilot span:nth-child(3){font-size:12px}
+ #gpOrder[aria-expanded=false] .pilot b{width:13px}
+}
+@media(max-width:570px) and (orientation:portrait){
+ .gp .tele{top:calc(var(--top) + 62px)}
+ .gp .tele .bar{margin:6px 0 4px}
+ .gp #guide{left:50%;font-size:12px}
+ .gp .message.small{max-width:89vw}
+}
+
+@media(max-width:570px) and (orientation:portrait){
+ .gp main:has(#gpOrder[aria-expanded=true]:not([hidden])) .tele{right:var(--pad);left:auto;transform:none;width:min(36vw,171px)}
+ .gp main:has(#gpOrder[aria-expanded=true]:not([hidden])) #vitals{top:calc(var(--top) + 193px)}
+ #gpOrder[aria-expanded=true]{width:min(49vw,191px)}
+}
+@media(max-width:360px) and (orientation:portrait){
+ #gpOrder[aria-expanded=true] .pilot span:last-child{display:none}
+ #gpOrder[aria-expanded=true] .raceTitle{font-size:10px}
+}
