@@ -55,7 +55,7 @@ drawSet();
 const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
 
 /* ---------- state ---------- */
-let W = 1, H = 1, playing = false, lobby = false, dead = false, source = 'demo', gun = 1, ammo = [], zoom = 1, scoped = false, empty = false;
+let W = 1, H = 1, playing = false, lobby = false, dead = false, source = 'demo', gun = 1, ammo = [], zoom = 1, zoomTo = 1, eye = 0, scoped = false, empty = false;
 let reloadUntil = 0, reloadP = 0, cycleP = 0, shotAt = -1e9, nextShot = 0, holding = false, left = MATCH_S, foes = [], stats, person = null, track = null;
 let recoil = 0, recoilX = 0, kick = 0, shake = 0, sx = 0, sy = 0, punch = 0, flash = 0, votes = {}, panX = 0, panY = 0;
 let marks = [], shots = [], bits = [], splats = [], holes = [], props = [], banner = null, nades = { g: 1, s: 1 }, thrown = [];
@@ -450,7 +450,7 @@ function drawAmmo() {
   $('ammo').textContent = reloadUntil ? '\u00b7\u00b7\u00b7' : ammo[gun]; $('ammo').classList.toggle('low', !reloadUntil && ammo[gun] <= GUNS[gun].mag * .2);
 }
 function feed(t) { const d = document.createElement('div'); d.textContent = t; $('feed').append(d); while ($('feed').children.length > 4) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 3200); }
-function setScope(v) { scoped = v; zoom = v ? GUNS[gun].zoom : 1; $('scope').setAttribute('aria-pressed', v); if (source === 'demo') person = null; }
+function setScope(v) { scoped = v; zoomTo = v ? GUNS[gun].zoom : 1; $('scope').setAttribute('aria-pressed', v); if (source === 'demo') person = null; }
 function pick(i) { if (!playing || dead || i === gun) return; gun = i; reloadUntil = 0; shotAt = -1e9; empty = !ammo[i]; nextShot = performance.now() + 320; setScope(false); Snd.play('dry', .8); Snd.play('rackFwd', .45, 1.15, .16); drawGuns(); if (empty) reload(); }
 function reload() {
   const g = GUNS[gun]; if (!playing || dead || reloadUntil || ammo[gun] === g.mag) return;
@@ -601,10 +601,43 @@ function drawMid(t, dt) {
   mx.globalAlpha = 1; bits = bits.filter(b => b.age < b.life);
 }
 
+/* ---------- the view through the sniper scope ---------- */
+let glassPic = null, turnX = 0, turnY = 0, lookAt = null; // turnX, turnY: how fast the view turns, in px; the dark ring of the lens lags behind it
+const lensR = () => W < H ? W * .56 : H * .49;
+function makeLens() { // tube, glass and reticle, drawn once per screen size
+  const r = Math.min(devicePixelRatio || 1, 2), R = lensR(), S = Math.ceil(R * 1.12), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = S * 2 * r; g.setTransform(r, 0, 0, r, S * r, S * r);
+  const disc = (a, b) => { g.beginPath(); g.rect(-S, -S, S * 2, S * 2); g.moveTo(a, 0); g.arc(0, 0, a, 0, 7); g.fillStyle = b; g.fill('evenodd'); };
+  disc(R, '#050406');
+  let q = g.createLinearGradient(-R, -R, R, R); q.addColorStop(0, '#6d6a70'); q.addColorStop(.3, '#17151a'); q.addColorStop(.7, '#0c0b0e'); q.addColorStop(1, '#4b4950'); g.strokeStyle = q; g.lineWidth = R * .022; g.beginPath(); g.arc(0, 0, R * 1.012, 0, 7); g.stroke(); // rim of the eyepiece
+  q = g.createRadialGradient(0, 0, R * .8, 0, 0, R); q.addColorStop(0, 'rgba(5,4,8,0)'); q.addColorStop(.6, 'rgba(5,4,8,.28)'); q.addColorStop(1, 'rgba(5,4,8,.96)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
+  g.save(); g.beginPath(); g.arc(0, 0, R * .97, 0, 7); g.clip(); // coated glass: a faint colour at the edge and one soft reflection
+  q = g.createRadialGradient(0, 0, R * .66, 0, 0, R * .97); q.addColorStop(0, 'rgba(90,140,255,0)'); q.addColorStop(.75, 'rgba(110,120,255,.07)'); q.addColorStop(1, 'rgba(210,120,255,.16)'); g.fillStyle = q; g.fillRect(-R, -R, R * 2, R * 2);
+  q = g.createRadialGradient(-R * .42, -R * .55, 0, -R * .42, -R * .55, R * .62); q.addColorStop(0, 'rgba(225,238,255,.10)'); q.addColorStop(1, 'rgba(225,238,255,0)'); g.fillStyle = q; g.fillRect(-R, -R, R * 2, R * 2); g.restore();
+  const m = R / 11, line = (w, c, f) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); f(); g.stroke(); }, cross = () => { // m: one mil
+    for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(i * m * .42, j * m * .42); g.lineTo(i * R * .97, j * R * .97); }
+    for (let k = 1; k <= 6; k++) { const a = k % 2 ? m * .2 : m * .34; for (const s of [-1, 1]) { g.moveTo(s * k * m, -a); g.lineTo(s * k * m, a); } g.moveTo(-a, k * m); g.lineTo(a, k * m); if (k < 5) { g.moveTo(-a, -k * m); g.lineTo(a, -k * m); } }
+    for (let k = 2; k <= 6; k += 2) for (const s of [-1, 1]) for (let i = 1; i <= k / 2; i++) { g.moveTo(s * i * m - m * .07, k * m); g.lineTo(s * i * m + m * .07, k * m); } }; // dots for holding into the wind
+  g.lineCap = 'butt'; line(2.6, 'rgba(255,255,255,.16)', cross); line(1.25, '#08070a', cross);
+  const post = () => { for (const [i, j] of [[1, 0], [-1, 0], [0, 1]]) { g.moveTo(i * m * 7, j * m * 7); g.lineTo(i * R * .985, j * R * .985); } }; line(7, 'rgba(255,255,255,.12)', post); line(5, '#08070a', post);
+  g.font = `600 ${Math.max(9, m * .62)}px "Saira Condensed","Arial Narrow",sans-serif`; g.textBaseline = 'middle'; g.textAlign = 'left'; for (let k = 2; k <= 6; k += 2) { g.fillStyle = 'rgba(255,255,255,.2)'; g.fillText(k, m * (k / 2 + .45) + .7, k * m + .7); g.fillStyle = '#08070a'; g.fillText(k, m * (k / 2 + .45), k * m); }
+  return glassPic = { c, S, R, W, H };
+}
+function drawLens(x, y, on, k) { // k: 0 to 1 while the eye moves up to the scope
+  if (!glassPic || glassPic.W !== W || glassPic.H !== H) makeLens(); const { c, S, R } = glassPic; x += sx; y += sy; cx.save(); cx.globalAlpha = k;
+  cx.fillStyle = '#050406'; cx.fillRect(0, 0, W, Math.max(0, y - S + 1)); cx.fillRect(0, y + S - 1, W, H); cx.fillRect(0, y - S, Math.max(0, x - S + 1), S * 2); cx.fillRect(x + S - 1, y - S, W, S * 2); cx.drawImage(c, x - S, y - S, S * 2, S * 2);
+  const ox = clamp(turnX * .9 + recoilX * .7, -R * .4, R * .4), oy = clamp(turnY * .9 - recoil * .55, -R * .4, R * .4), far = Math.hypot(ox, oy); if (far > 1.5) { const g = cx.createRadialGradient(x + ox, y + oy, R * .74, x + ox, y + oy, R * 1.02); g.addColorStop(0, 'rgba(3,2,5,0)'); g.addColorStop(1, 'rgba(3,2,5,.98)'); cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, R * 1.005, 0, 7); cx.fill(); } // the shadow that swings in when the eye is off the axis
+  const g = cx.createRadialGradient(x, y, 0, x, y, on ? 9 : 6); g.addColorStop(0, on ? 'rgba(255,70,60,.95)' : 'rgba(255,60,50,.6)'); g.addColorStop(1, 'rgba(255,40,40,0)'); cx.fillStyle = g; cx.fillRect(x - 10, y - 10, 20, 20); cx.fillStyle = on ? '#ff5348' : '#e2352f'; cx.beginPath(); cx.arc(x, y, on ? 2.1 : 1.6, 0, 7); cx.fill();
+  cx.fillStyle = 'rgba(255,255,255,.62)'; cx.font = '600 14px "Saira Condensed","Arial Narrow",sans-serif'; cx.textAlign = 'left'; cx.fillText(GUNS[2].zoom + 'x' + (person?.d ? '   ' + Math.round(person.d) + ' m' : ''), Math.max(16, x - R * .68), y + R * .5); cx.restore();
+}
+function trackTurn(dt) { // how fast is the picture moving right now?
+  const A = source === 'cam' ? Sense.axes(performance.now()) : null, n = A ? [Sense.az(A.f) * 900, -Sense.el(A.f) * 900] : [-panX * 1.4, -panY * 1.4], o = lookAt; lookAt = n; const wrapPx = 900 * Math.PI * 2;
+  let vx = o ? n[0] - o[0] : 0, vy = o ? n[1] - o[1] : 0; if (A) vx -= wrapPx * Math.round(vx / wrapPx); const e = Math.exp(-dt * 9); turnX = turnX * e - vx * (1 - e) * 1.6; turnY = turnY * e - vy * (1 - e) * 1.6;
+}
+
 /* ---------- overlay above the gun: scope, crosshair, numbers ---------- */
 function drawFx(t) {
   cx.clearRect(0, 0, W, H); if (!viewing()) return;
-  const x = W / 2 + recoilX, y = H / 2 - recoil, p = person, us = ally(p), part = us ? null : hitPart([x, y], p), sniping = scoped && gun === 2;
+  const x = W / 2 + recoilX, y = H / 2 - recoil, p = person, us = ally(p), part = us ? null : hitPart([x, y], p), sniping = gun === 2 && eye > .8;
   if (lobby) { for (const [c, w] of [['rgba(25,10,30,.7)', 6], ['#fff', 3]]) { cx.strokeStyle = c; cx.lineWidth = w; cx.lineCap = 'round'; cx.beginPath(); cx.arc(W / 2, H / 2, 20, 0, 7); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { cx.moveTo(W / 2 + i * 12, H / 2 + j * 12); cx.lineTo(W / 2 + i * 32, H / 2 + j * 32); } cx.stroke(); } return; }
   if (dead) { cx.fillStyle = 'rgba(24,8,28,.5)'; cx.fillRect(0, 0, W, H); }
   if (room()) for (const h of R.hurt) { // red edge, and an arc towards the shooter
@@ -612,12 +645,10 @@ function drawFx(t) {
     const me = h.az == null ? null : brain.shared(Sense.heading(), R.frame).az; if (me == null) continue; const a = h.az - me - Math.PI / 2, r = Math.min(W, H) * .33; cx.globalAlpha = 1 - q; cx.lineCap = 'butt'; for (const [c, w] of [['rgba(25,10,30,.7)', 18], ['#ff3040', 12]]) { cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); cx.arc(W / 2, H / 2, r, a - .3, a + .3); cx.stroke(); } cx.globalAlpha = 1;
   }
   if (flash > 0) { const [a, b] = sniping ? [W / 2, H / 2] : guns?.muzzle() || [W / 2, H * .7], r = Math.max(W, H) * (gun === 2 ? .8 : .5) , q = cx.createRadialGradient(a, b, 0, a, b, r); q.addColorStop(0, `rgba(255,214,150,${.4 * flash})`); q.addColorStop(1, 'rgba(255,170,90,0)'); cx.fillStyle = q; cx.fillRect(0, 0, W, H); }
-  if (sniping) { const r = Math.min(W, H) * .43; cx.fillStyle = '#0d0810'; cx.beginPath(); cx.rect(0, 0, W, H); cx.arc(W / 2 + sx, H / 2 + sy, r, 0, 7, true); cx.fill();
-    const q = cx.createRadialGradient(W / 2 + sx, H / 2 + sy, r * .8, W / 2 + sx, H / 2 + sy, r + 2); q.addColorStop(0, 'rgba(13,8,16,0)'); q.addColorStop(1, 'rgba(13,8,16,.95)'); cx.fillStyle = q; cx.beginPath(); cx.arc(W / 2 + sx, H / 2 + sy, r + 1, 0, 7); cx.fill();
-    cx.strokeStyle = '#0d0810'; cx.lineWidth = 1.4; cx.beginPath(); cx.moveTo(x - r, y); cx.lineTo(x + r, y); cx.moveTo(x, H / 2 - r); cx.lineTo(x, H / 2 + r); for (let i = 1; i < 5; i++) { cx.moveTo(x - 9 + i, y + i * 22); cx.lineTo(x + 9 - i, y + i * 22); } cx.stroke();
-    cx.lineWidth = 5; cx.beginPath(); cx.moveTo(x - r, y); cx.lineTo(x - r * .5, y); cx.moveTo(x + r, y); cx.lineTo(x + r * .5, y); cx.moveTo(x, H / 2 + r); cx.lineTo(x, y + r * .55); cx.stroke(); cx.fillStyle = part ? '#ff3040' : '#0d0810'; cx.beginPath(); cx.arc(x, y, 2.6, 0, 7); cx.fill(); }
-  else if (scoped && gun === 1) { cx.fillStyle = 'rgba(255,40,50,.35)'; cx.beginPath(); cx.arc(x, y, 7, 0, 7); cx.fill(); cx.fillStyle = '#ff3040'; cx.beginPath(); cx.arc(x, y, 3, 0, 7); cx.fill(); }
-  else if (!reloadUntil && !dead) { const gap = 8 + GUNS[gun].spread * .8 + kick * 10; cx.lineCap = 'round'; for (const [c, w] of [['rgba(25,10,30,.7)', 6], [part ? '#ff4550' : '#fff', 3]]) { cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { cx.moveTo(x + i * gap, y + j * gap); cx.lineTo(x + i * (gap + 13), y + j * (gap + 13)); } cx.moveTo(x, y); cx.lineTo(x, y + .1); cx.stroke(); } }
+  const aimed = clamp((eye - .72) / .24, 0, 1), glass = gun === 2 ? aimed : 0; // the crosshair belongs to firing from the hip; behind a sight the sight does the work
+  if (glass) drawLens(x, y, !!part, glass);
+  else if (aimed && !reloadUntil && !dead) { const red = gun === 1, c = red || part ? '255,48,64' : '255,255,255', q = cx.createRadialGradient(x, y, 0, x, y, red ? 11 : 6); q.addColorStop(0, `rgba(${c},.55)`); q.addColorStop(1, `rgba(${c},0)`); cx.globalAlpha = aimed; cx.fillStyle = q; cx.fillRect(x - 12, y - 12, 24, 24); cx.fillStyle = `rgb(${c})`; cx.beginPath(); cx.arc(x, y, red ? 2.8 : 1.5, 0, 7); cx.fill(); cx.globalAlpha = 1; }
+  else if (!reloadUntil && !dead && !scoped) { const gap = 8 + GUNS[gun].spread * .8 + kick * 10; cx.lineCap = 'round'; for (const [c, w] of [['rgba(25,10,30,.7)', 6], [part ? '#ff4550' : '#fff', 3]]) { cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { cx.moveTo(x + i * gap, y + j * gap); cx.lineTo(x + i * (gap + 13), y + j * (gap + 13)); } cx.moveTo(x, y); cx.lineTo(x, y + .1); cx.stroke(); } }
   if (reloadUntil) { const q = clamp(reloadP, 0, 1); cx.lineCap = 'butt'; cx.lineWidth = 6; cx.strokeStyle = 'rgba(25,10,30,.6)'; cx.beginPath(); cx.arc(W / 2, H / 2, 26, 0, 7); cx.stroke(); cx.strokeStyle = '#fff'; cx.lineWidth = 4; cx.beginPath(); cx.arc(W / 2, H / 2, 26, -1.571, -1.571 + q * 6.283); cx.stroke(); }
   marks = marks.filter(m => t - m.t < 800); cx.textAlign = 'left'; cx.lineJoin = 'round';
   for (const m of marks) { const q = (t - m.t) / 800, [a, b] = m.at, pop = 1 + Math.max(0, .5 - q * 4); cx.globalAlpha = Math.min(1, (1 - q) * 2); cx.font = `800 ${(m.miss ? 20 : m.head ? 46 : 34) * pop}px "Saira Condensed","Arial Narrow",sans-serif`; cx.lineWidth = 6; cx.strokeStyle = 'rgba(25,10,30,.85)'; cx.fillStyle = m.head ? '#ff6a70' : '#fff';
@@ -634,6 +665,7 @@ function drawFx(t) {
 let last = performance.now(), slow = { n: 0, t: 0 }, beep = 0;
 function frame(t) {
   requestAnimationFrame(frame); const dt = clamp((t - last) / 1000, 0, .1); last = t; t = performance.now(); let p = -1, c = -1;
+  zoom += (zoomTo - zoom) * (1 - Math.exp(-dt * 17)); if (Math.abs(zoom - zoomTo) < .004) zoom = zoomTo; eye += ((scoped ? 1 : 0) - eye) * (1 - Math.exp(-dt * 15)); // eye: how far the eye has moved to the sight
   roomTick(t); if (viewing() && source === 'cam') { place(t); look(); }
   if (playing) {
     left -= dt; const s = Math.max(0, Math.ceil(left)), ck = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if ($('clock').textContent !== ck) $('clock').textContent = ck;
@@ -647,13 +679,13 @@ function frame(t) {
     }
     if (holding && GUNS[gun].auto) shoot(t);
     const e = Math.exp(-dt * 7); recoil *= e; recoilX *= e; kick *= Math.exp(-dt * 13); shake *= Math.exp(-dt * 13); punch *= Math.exp(-dt * 11); flash = Math.max(0, flash - dt * 15);
-    const amp = still ? 0 : shake; sx = rnd(-amp, amp); sy = rnd(-amp, amp);
+    trackTurn(dt); const amp = still ? 0 : shake; sx = rnd(-amp, amp); sy = rnd(-amp, amp);
     if (slow.n < 90) { slow.t += dt; if (++slow.n === 90 && slow.t / 90 > .042) guns?.low(); } // under 24 fps: lighter 3D
     if (left <= 0) { if (room()) { R.st = [R.in, 2]; Net.set({ st: R.st }); finish(); } else stop('Time khatam'); }
   } else sx = sy = punch = 0;
   if (viewing() && source === 'cam') cam.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) scale(${(zoom * OVER * (1 + punch)).toFixed(4)})`;
   if (!demo.hidden) drawDemo(t);
-  guns?.draw({ t, dt, gun, scoped, reload: p, empty, cycle: c, show: playing ? !dead && !(scoped && gun === 2) : W >= 800 && !$('start').hidden });
+  guns?.draw({ t, dt, gun, scoped, reload: p, empty, cycle: c, show: playing ? !dead && !(gun === 2 && eye > .86) : W >= 800 && !$('start').hidden });
   drawMid(t, dt); drawFx(t);
 }
 size(); requestAnimationFrame(frame);
