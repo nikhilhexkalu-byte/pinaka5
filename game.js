@@ -6,6 +6,7 @@ const COLORS = [
   { id: 'yellow', name: 'Yellow', css: '#ffd92e' }, { id: 'green', name: 'Green', css: '#35b34a' },
   { id: 'blue', name: 'Blue', css: '#3c82f0' }, { id: 'purple', name: 'Purple', css: '#9b4fe0' }];
 const SHIRTS = [...COLORS, { id: 'other', name: 'Koi aur', css: '#cfc6cc' }];
+const TEAM = { b: { name: 'Blue', css: '#4b93ff' }, r: { name: 'Red', css: '#ff4b55' } };
 const colorOf = id => COLORS.find(c => c.id === id), shirtOf = id => SHIRTS.find(c => c.id === id) || SHIRTS[6];
 // dmg = body damage out of 100, gap = ms between shots, kick = crosshair climb in px, spread = random px, fly = bullet time in ms
 const GUNS = [
@@ -18,7 +19,7 @@ const RELOAD = [
   [[.10, 'magOut', -.15, 0, .4], [.56, 'magIn', .75, 0, -.6], [.70, 'rackBack', 0, .3, 0], [.755, 'rackFwd', 0, -.7, .3]],
   [[.10, 'magOut', -.15, 0, .5], [.575, 'magIn', .8, 0, -.8], [.72, 'rackBack', 0, .5, 0], [.795, 'rackFwd', 0, -.8, .4]],
   [[.07, 'rackBack', 0, .4, .3], [.21, 'magOut', -.15, 0, .4], [.60, 'magIn', .8, 0, -.7], [.77, 'rackFwd', 0, -.8, .5]]];
-const MATCH_S = 180, ROOM_S = 300, HIDE_MS = 6000, GRAB = 192, OVER = 1.03, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const MATCH_S = 180, ROOM_S = 300, VS_MS = 3200, HIDE_MS = 6000, GRAB = 192, FLY = 800, FUSE = { g: 2000, s: 1000 }, FOG_MS = 12500, FOG_R = 2.4, OVER = 1.03, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---------- settings ---------- */
 let set = { mode: 'practice', mine: 'blue', foes: ['red', 'green'], sound: true, name: '', shirt: 'blue' };
@@ -34,7 +35,7 @@ function useSet(o) {
 const keep = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 try { useSet(JSON.parse(keep.get('rang-strike') || '{}')); } catch {}
 const saveSet = () => keep.set('rang-strike', JSON.stringify(set));
-const TIPS = { practice: 'Koi bhi insaan target hai, color ki zaroorat nahi.', color: 'Ek hi phone par: har player alag color ki t-shirt pehne, goli usi ko lagegi jiska color match hoga.', room: 'Har player apne phone par yahi game khole. Goli lagne par samne wale ke phone par health kam hogi.' };
+const TIPS = { practice: 'Koi bhi insaan target hai, color ki zaroorat nahi.', color: 'Ek hi phone par: har player alag color ki t-shirt pehne, goli usi ko lagegi jiska color match hoga.', room: 'Blue team vs Red team. Har player apne phone par yahi game khole, team room ke andar chuno.' };
 function drawSet() {
   Snd.on = set.sound; $('sound').textContent = set.sound ? 'Awaaz on' : 'Awaaz off'; $('sound').setAttribute('aria-pressed', set.sound);
   for (const [b, m] of [['mPractice', 'practice'], ['mColor', 'color'], ['mRoom', 'room']]) $(b).setAttribute('aria-pressed', set.mode === m);
@@ -57,7 +58,7 @@ const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
 let W = 1, H = 1, playing = false, lobby = false, dead = false, source = 'demo', gun = 1, ammo = [], zoom = 1, scoped = false, empty = false;
 let reloadUntil = 0, reloadP = 0, cycleP = 0, shotAt = -1e9, nextShot = 0, holding = false, left = MATCH_S, foes = [], stats, person = null, track = null;
 let recoil = 0, recoilX = 0, kick = 0, shake = 0, sx = 0, sy = 0, punch = 0, flash = 0, votes = {}, panX = 0, panY = 0;
-let marks = [], shots = [], bits = [], splats = [], holes = [], props = [], banner = null;
+let marks = [], shots = [], bits = [], splats = [], holes = [], props = [], banner = null, nades = { g: 1, s: 1 }, thrown = [];
 const room = () => set.mode === 'room', viewing = () => playing || lobby;
 const cam = $('cam'), demo = $('demo'), dx = demo.getContext('2d'), mid = $('mid'), mx = mid.getContext('2d'), fx = $('fx'), cx = fx.getContext('2d');
 const grab = document.createElement('canvas'); grab.width = grab.height = GRAB;
@@ -176,7 +177,7 @@ async function look() {
     const a = await infer(img), raw = [], k = [], c = []; if (!viewing()) return;
     for (let i = 0; i < 17; i++) { const y = a[i * 3], x = a[i * 3 + 1]; c.push(a[i * 3 + 2]); raw.push([x * GRAB, y * GRAB, c[i]]); k.push([(x - .5) * s, (y - .5) * s, c[i]]); } // k: camera pixels from the middle
     const p = makePerson(raw, now), d = Fuse.distance(k, F);
-    if (p && d && (c[5] + c[6]) / 2 > .32) {
+    if (p && d && (c[5] + c[6]) / 2 > .32 && !fogged(A && Sense.az(Sense.ray((k[5][0] + k[6][0]) / 2, (k[5][1] + k[6][1]) / 2, F, A)), d)) {
       const v = A && k.map(q => Sense.ray(q[0], q[1], F, A)), body = [(k[5][0] + k[6][0]) / 2, (k[5][1] + k[6][1]) / 2], o = track; learnFocal(body, A, t, long);
       // Smooth small jitter, follow big moves at once. Directions in the world do not move when only the phone turns.
       const same = o && now - o.at < 320 && Math.abs(Math.log(d / o.d)) < .4 && (v && o.v ? Math.acos(clamp(Sense.dot(v[5], o.v[5]), -1, 1)) < .6 / d + .02 : Math.hypot(body[0] - o.body[0], body[1] - o.body[1]) < p.t * s / GRAB * .5);
@@ -196,7 +197,9 @@ function place(now) {
   const vw = cam.videoWidth, vh = cam.videoHeight, Q = Math.max(W / vw, H / vh) * OVER * zoom, A = track.v && Sense.axes(picTime()), F = focal * Math.max(vw, vh) * Q;
   const k = track.k.map((q, i) => { const r = A ? Sense.proj(track.v[i], F, A) : [q[0] * Q, q[1] * Q]; return r ? [r[0] + W / 2, r[1] + H / 2, track.c[i]] : [-9999, -9999, 0]; });
   person = makePerson(k, track.at); if (person) Object.assign(person, { color: track.color, who: track.who, sure: track.sure, d: track.d });
+  if (person && (fogged(A && Sense.az(track.v[5].map((e, i) => e + track.v[6][i])), track.d) || fogOn(person, now))) person = null;
 }
+const lens = () => focal * Math.max(cam.videoWidth, cam.videoHeight) * Math.max(W / (cam.videoWidth || 1), H / (cam.videoHeight || 1)) * OVER * zoom; // focal length in screen px
 async function openCam() {
   const m = navigator.mediaDevices; if (!m?.getUserMedia) throw Object.assign(Error('no camera'), { name: 'NotFoundError' });
   if (!stream) stream = await m.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
@@ -234,11 +237,11 @@ function drawDemo(t) {
   for (const f of [...figs].sort((a, b) => b.d - a.d)) {
     if (!f.live || f.out > now) continue;
     const down = f.fall ? clamp((now - f.fall) / 480, 0, 1) : 0; if (f.fall && now - f.fall > 1500) continue;
-    const mv = still || f.fall ? f.stop || 0 : f.stop = Math.sin(t / 1300 + f.ph) * 60, s = 190 / f.d * u, x = X(f.x + mv, 1), y = hz + 124 / f.d * u;
+    const mv = f.mv = still || f.fall ? f.stop || 0 : f.stop = Math.sin(t / 1300 + f.ph) * 60, s = 190 / f.d * u, x = X(f.x + mv, 1), y = hz + 124 / f.d * u;
     const st = still || f.fall ? .15 : Math.sin(t / 150 + f.ph) * .26 * Math.abs(Math.cos(t / 1300 + f.ph)), k = pose(x, y, s, st);
     if (down) { const a = down * down * 1.45, c = Math.cos(a), q = Math.sin(a); k.forEach(p => { const px = p[0] - x, py = p[1] - y; p[0] = x + px * c - py * q; p[1] = y + px * q + py * c; }); dx.globalAlpha = clamp((1500 - now + f.fall) / 500, 0, 1); }
     drawFig(k, s, f.c.css); const p = makePerson(k, now); if (p) paint(dx, p, f.splats, now); dx.globalAlpha = 1;
-    const d = Math.abs(x - W / 2); if (p && !f.fall && d < bd && d < W * .48) { bd = d; best = p; p.fig = f; }
+    const d = Math.abs(x - W / 2); if (p && !f.fall && d < bd && d < W * .48 && !fogFig(f.x + mv, f.d, now)) { bd = d; best = p; p.fig = f; }
   }
   if (playing && source === 'demo') {
     person = best;
@@ -295,12 +298,12 @@ function paint(g, p, list, now) {
   g.globalAlpha = keep;
 }
 
-/* ---------- room: 2 to 6 phones ---------- */
+/* ---------- room: 2 to 6 phones, blue team against red team ---------- */
 /* Every phone publishes only its own facts: where it points, whom it sees, how much damage it has dealt.
    Health is the sum of what the others report, so all phones reach the same result without a referee.
    st = [round, 0 waiting | 1 playing | 2 over]; the highest one seen in the room wins. */
 const brain = Fuse.brain(Net.me);
-const R = { st: [0, 0], in: 0, j: 0, n: 0, k: {}, f: {}, h: [], old: new Map(), clk: new Map(), list: [], frame: null, pos: new Map(), hp: 100, peak: 0, from: 0, free: 0, sent: 0, read: 0, hurt: [], table: [], known: false, ui: '' };
+const R = { st: [0, 0], in: 0, j: 0, n: 0, k: {}, f: {}, h: [], old: new Map(), clk: new Map(), list: [], frame: null, pos: new Map(), hp: 100, team: 'b', auto: false, tm: {}, past: new Map(), score: { b: 0, r: 0 }, both: false, g: [], gs: new Set(), from: 0, free: 0, sent: 0, read: 0, hurt: [], table: [], known: false, ui: '' };
 const num = (v, lo, hi, d = null) => typeof v === 'number' && isFinite(v) ? clamp(v, lo, hi) : d, isId = s => typeof s === 'string' && /^[a-z0-9]{8}$/.test(s);
 const tidy = (o, lo, hi) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([id, v]) => isId(id) && num(v, lo, hi) != null).slice(0, 12).map(([id, v]) => [id, num(v, lo, hi)]));
 function readRoom(now) { // what the others say is only data: check every value
@@ -308,47 +311,65 @@ function readRoom(now) { // what the others say is only data: check every value
   Net.people.forEach(({ p, at }, id) => {
     const m = num(p.m, 0, 1e13, 0); let c = R.clk.get(id); if (!c || Math.abs(at - m - c.off) > 5000) c = { off: at - m, m }; else if (m !== c.m) { c.off = Math.min(c.off + .4, at - m); c.m = m; } R.clk.set(id, c); // their clock against ours
     const s = shirtOf(p.c), mr = (v, lo, hi) => num(v, lo, hi) == null ? null : num(v, lo, hi) / 1000;
-    R.list.push({ id, name: Net.clean(p.n) || 'Player', col: s.id, css: s.css, az: mr(p.a, -4000, 4000), s: mr(p.q, 0, 2000), sync: p.y === 1, lm: mr(p.l, -4000, 4000), cam: p.v === 1, sen: p.o === 1, in: num(p.in, 0, 1e6, 0), j: num(p.j, 0, 1e15, 1e15),
+    R.list.push({ id, name: Net.clean(p.n) || 'Player', col: s.id, css: s.css, az: mr(p.a, -4000, 4000), s: mr(p.q, 0, 2000), sync: p.y === 1, lm: mr(p.l, -4000, 4000), tm: p.tm === 'r' ? 'r' : 'b', cam: p.v === 1, sen: p.o === 1, in: num(p.in, 0, 1e6, 0), j: num(p.j, 0, 1e15, 1e15),
       st: Array.isArray(p.st) && num(p.st[0], 0, 1e6) != null ? [Math.floor(num(p.st[0], 0, 1e6)), Math.floor(num(p.st[1], 0, 2, 0))] : null, k: tidy(p.k, 0, 1e5), f: tidy(p.f, 0, 1),
-      h: (Array.isArray(p.h) ? p.h : []).slice(-6).filter(q => Array.isArray(q) && isId(q[1])).map(q => ({ n: num(q[0], 0, 1e9, 0), v: q[1], d: num(q[2], 0, 500, 0), part: num(q[3], 0, 2, 0), fin: q[5] === 1 })),
+      h: (Array.isArray(p.h) ? p.h : []).slice(-6).filter(q => Array.isArray(q) && isId(q[1])).map(q => ({ n: num(q[0], 0, 1e9, 0), v: q[1], d: num(q[2], 0, 500, 0), part: num(q[3], 0, 2, 0), gun: num(q[4], 0, 3, 0), fin: q[5] === 1 })),
+      g: (Array.isArray(p.g) ? p.g : []).slice(-2).filter(q => Array.isArray(q) && num(q[0], 0, 1e15) != null).map(q => ({ key: q[0], type: q[1] === 1 ? 's' : 'g', az: mr(q[2], -4000, 4000), d: num(q[3], 100, 2500, 800) / 100, age: Math.max(0, now - num(q[4], 0, 1e13, 0) - c.off) })),
       see: (Array.isArray(p.z) ? p.z : []).slice(0, 6).filter(Array.isArray).map(q => ({ id: isId(q[0]) ? q[0] : '', p: num(q[1], 0, 100, 0) / 100, az: mr(q[2], -4000, 4000), d: num(q[3], 30, 9000, 500) / 100, age: Math.max(0, now - num(q[4], 0, 1e13, 0) - c.off) })) });
   });
   R.list.sort((a, b) => a.j - b.j || (a.id < b.id ? -1 : 1));
 }
-const isHost = () => R.list.every(p => R.j < p.j || (R.j === p.j && Net.me < p.id)), mate = id => R.list.find(p => p.id === id);
-const hello = () => ({ n: set.name, c: set.shirt, j: R.j, y: Sense.synced ? 1 : 0, l: Sense.landmark == null ? null : Math.round(Sense.landmark * 1000), v: 1, o: Sense.on ? 1 : 0, st: R.st, in: 0, k: {}, f: {}, h: [], z: [], a: null, q: null, m: Math.round(performance.now()) });
+const isHost = () => R.list.every(p => R.j < p.j || (R.j === p.j && Net.me < p.id)), mate = id => R.list.find(p => p.id === id), teamOf = id => R.tm[id] || mate(id)?.tm, ally = p => !!(p && p.who && room() && teamOf(p.who) === R.team);
+const hello = () => ({ n: set.name, c: set.shirt, j: R.j, y: Sense.synced ? 1 : 0, l: Sense.landmark == null ? null : Math.round(Sense.landmark * 1000), v: 1, o: Sense.on ? 1 : 0, st: R.st, in: 0, k: {}, f: {}, h: [], g: [], tm: R.team, z: [], a: null, q: null, m: Math.round(performance.now()) });
 const WHY = { net: 'Room se jud nahi paaye. Internet check karke dobara dabao.', full: 'Room bhar chuka hai (6 player).', none: 'Is code ka koi room nahi mila.', busy: 'Server abhi bhara hua hai. Thodi der mein try karo.' };
 async function enterRoom(code) { // null: open a new room
   set.name = Net.clean($('name').value); saveSet(); if (!set.name) { say('Pehle apna naam likho.'); $('name').focus(); return; }
   Snd.start(); say(''); $('make').disabled = $('go').disabled = true;
   try {
     if (!await openEyes()) return;
-    Object.assign(R, { st: [0, 0], in: 0, j: Date.now(), k: {}, f: {}, h: [], list: [], hurt: [], known: false, ui: '', born: performance.now(), frame: null }); R.old.clear(); R.clk.clear(); brain.reframe();
+    Object.assign(R, { st: [0, 0], in: 0, j: Date.now(), k: {}, f: {}, h: [], g: [], tm: {}, team: 'b', auto: !!code, list: [], hurt: [], known: false, ui: '', born: performance.now(), frame: null }); R.old.clear(); R.clk.clear(); brain.reframe();
     try { await (code ? Net.join(code, hello()) : Net.make(hello())); } catch (e) { closeCam(); say(WHY[e.why] || WHY.net); $('start').hidden = false; return; }
     toLobby();
   } finally { $('make').disabled = $('go').disabled = false; }
 }
-function toLobby() { lobby = true; reloadUntil = 0; playing = dead = false; source = 'cam'; demo.hidden = true; $('start').hidden = $('end').hidden = $('hud').hidden = $('aim').hidden = true; $('lobby').hidden = false; R.ui = ''; drawLobby(); }
-function leaveRoom() { Net.leave(); lobby = playing = dead = false; setScope(false); closeCam(); demo.hidden = false; layout(COLORS.map(c => c.id)); for (const s of ['lobby', 'aim', 'hud', 'end']) $(s).hidden = true; $('start').hidden = false; drawRooms(); }
-function begin(r) { // a new round starts on this phone
-  Object.assign(R, { in: r, k: {}, f: {}, h: [], hp: 100, peak: 0, from: performance.now(), free: performance.now() + HIDE_MS, hurt: [], table: [], endAt: 0, sig: '' }); lobby = false; dead = false; $('lobby').hidden = $('aim').hidden = true;
-  reset('cam', ROOM_S); foes = []; Net.set({ st: R.st, in: r, k: {}, f: {}, h: [] }); tally(performance.now()); banner = null; Snd.play('go', .8);
+function setTeam(t) { R.team = t; Net.set({ tm: t }); R.ui = ''; }
+function autoTeam(now) { // a newcomer goes to the smaller team of those who were here before
+  const e = R.list.filter(p => p.j < R.j || (p.j === R.j && p.id < Net.me)), b = e.filter(p => p.tm === 'b').length, want = b > e.length - b ? 'r' : 'b';
+  if (want !== R.team) setTeam(want); if (now - R.born > 2500) R.auto = false;
 }
+function toLobby() { lobby = true; reloadUntil = 0; playing = dead = false; source = 'cam'; demo.hidden = true; $('start').hidden = $('end').hidden = $('hud').hidden = $('aim').hidden = true; $('lobby').hidden = false; R.ui = ''; drawLobby(); }
+function leaveRoom() { noVs(); Net.leave(); lobby = playing = dead = false; setScope(false); closeCam(); demo.hidden = false; layout(COLORS.map(c => c.id)); for (const s of ['lobby', 'aim', 'hud', 'end']) $(s).hidden = true; $('start').hidden = false; drawRooms(); }
+function begin(r) { // a new round starts on this phone
+  Object.assign(R, { in: r, k: {}, f: {}, h: [], g: [], gs: new Set(), hp: 100, auto: false, tm: { [Net.me]: R.team }, past: new Map(), score: { b: 0, r: 0 }, both: false, from: performance.now(), free: performance.now() + VS_MS + HIDE_MS, hurt: [], table: [], endAt: 0, sig: '' }); lobby = false; dead = false; $('lobby').hidden = $('aim').hidden = true;
+  reset('cam', ROOM_S); foes = []; Net.set({ st: R.st, in: r, tm: R.team, k: {}, f: {}, h: [], g: [] }); tally(performance.now()); banner = null; versus(); Snd.play('go', .8);
+}
+let vsAt = 0;
+function versus() { // both teams face each other before the countdown to hide
+  const el = $('vs'), all = [{ id: Net.me, name: set.name, tm: R.team, css: shirtOf(set.shirt).css }, ...R.list];
+  for (const [id, t] of [['vsB', 'b'], ['vsR', 'r']]) $(id).querySelector('ul').replaceChildren(...all.filter(p => p.tm === t).map(p => { const li = document.createElement('li'), i = document.createElement('i'); i.style.background = p.css; li.append(i, p.name + (p.id === Net.me ? ' (aap)' : '')); li.classList.toggle('me', p.id === Net.me); return li; }));
+  el.classList.remove('bye'); el.hidden = false; const my = ++vsAt; Snd.play('boom', .55, 1.25, .45); setTimeout(() => my === vsAt && el.classList.add('bye'), VS_MS - 300); setTimeout(() => { if (my === vsAt) el.hidden = true; }, VS_MS);
+}
+const noVs = () => { vsAt++; $('vs').hidden = true; };
 function follow() { // take over the newest state of the room
   const first = !R.known; let b = R.st; for (const p of R.list) if (p.st && (p.st[0] > b[0] || (p.st[0] === b[0] && p.st[1] > b[1]))) b = p.st; if (R.list.length || performance.now() - R.born > 2500) R.known = true; if (b === R.st) return;
   R.st = [...b]; Net.set({ st: R.st }); if (b[1] === 1 && !first) begin(b[0]); else if (b[1] === 2 && R.in === b[0] && playing) finish(); R.ui = '';
 }
 function tally(now) {
-  if (!R.in) return; const all = [{ id: Net.me, name: set.name || 'Aap', css: shirtOf(set.shirt).css, k: R.k, f: R.f, me: true }, ...R.list.filter(p => p.in === R.in)], took = {};
-  for (const p of all) for (const id in p.k) if (id !== p.id) took[id] = (took[id] || 0) + p.k[id];
-  R.table = all.map(p => ({ ...p, hp: Math.max(0, 100 - (took[p.id] || 0)), kills: 0, dealt: Object.entries(p.k).reduce((s, [id, v]) => s + (id === p.id ? 0 : v), 0) }));
-  for (const v of R.table) if (!v.hp) { const c = all.filter(p => p.k[v.id] && p.id !== v.id), l = c.filter(p => p.f[v.id]), by = (l.length ? l : c).sort((a, b) => b.k[v.id] - a.k[v.id] || (a.id < b.id ? -1 : 1))[0]; const t = by && R.table.find(q => q.id === by.id); if (t) { t.kills++; v.by = by.id; } }
-  const me = R.table[0], sig = R.table.map(p => p.id + p.hp + p.name).join(); R.peak = Math.max(R.peak, R.table.length);
-  if (me.hp !== R.hp || R.sig !== sig) { R.sig = sig; R.hp = me.hp; foes = R.table.slice(1).map(p => ({ id: p.id, name: p.name, css: p.css, hp: p.hp })); drawBoard(); $('lifeBar').style.width = me.hp + '%'; $('lifeNum').textContent = me.hp; $('life').classList.toggle('low', me.hp <= 35); if (!playing) results(); }
+  if (!R.in) return; const here = [{ id: Net.me, name: set.name || 'Aap', k: R.k, f: R.f, tm: R.team, me: true }, ...R.list.filter(p => p.in === R.in)], took = {};
+  for (const p of here) { R.tm[p.id] ??= p.tm; R.past.set(p.id, { id: p.id, name: p.name, k: p.k, f: p.f, me: p.me }); } // teams are fixed for the round; what a player did still counts after they leave
+  const ids = new Set(here.map(p => p.id)), all = [...R.past.values()].map(p => ({ ...p, tm: R.tm[p.id], left: !ids.has(p.id) })), hits = (p, id) => R.tm[id] && R.tm[id] !== p.tm; // own team takes no damage
+  for (const p of all) for (const id in p.k) if (hits(p, id)) took[id] = (took[id] || 0) + p.k[id];
+  R.table = all.map(p => ({ ...p, css: TEAM[p.tm].css, hp: Math.max(0, 100 - (took[p.id] || 0)), kills: 0, dealt: Object.entries(p.k).reduce((s, [id, v]) => s + (hits(p, id) ? v : 0), 0) }));
+  R.score = { b: 0, r: 0 }; R.both ||= new Set(here.map(p => R.tm[p.id])).size > 1;
+  for (const v of R.table) if (!v.hp) { const c = all.filter(p => p.k[v.id] && hits(p, v.id)), l = c.filter(p => p.f[v.id]), by = (l.length ? l : c).sort((a, b) => b.k[v.id] - a.k[v.id] || (a.id < b.id ? -1 : 1))[0]; const t = by && R.table.find(q => q.id === by.id); if (t) { t.kills++; R.score[t.tm]++; v.by = by.id; } }
+  const me = R.table[0], sig = R.table.map(p => p.id + p.hp + p.name + p.kills + p.left).join();
+  if (me.hp !== R.hp || R.sig !== sig) { R.sig = sig; R.hp = me.hp; foes = R.table.slice(1).filter(p => !p.left).map(p => ({ id: p.id, name: p.name, css: p.css, tm: p.tm, hp: p.hp })); drawBoard(); $('lifeBar').style.width = me.hp + '%'; $('lifeNum').textContent = me.hp; $('life').classList.toggle('low', me.hp <= 35); if (!playing) results(); }
   if (!me.hp && !dead && playing) { dead = true; holding = false; setScope(false); reloadUntil = 0; $('hud').classList.add('dead'); banner = { t: now, txt: 'Aap out ho gaye', c: '#ff6a70', long: 1 }; Snd.play('kill', .5, .7); buzz([120, 60, 200]); }
-  // One left standing? Wait a moment for shots that are still on their way, so that every phone names the same winner.
-  if (playing && now - R.from > 3500 && R.peak > 1 && R.table.filter(p => p.hp).length < 2) { R.endAt ||= now + 1300; if (now > R.endAt) { R.st = [R.in, 2]; Net.set({ st: R.st }); finish(); } } else R.endAt = 0;
+  // One team left standing? Wait a moment for shots that are still on their way, so that every phone names the same winner.
+  if (playing && now - R.from > VS_MS + 2500 && R.both && !(alive('b') && alive('r'))) { R.endAt ||= now + 1300; if (now > R.endAt) { R.st = [R.in, 2]; Net.set({ st: R.st }); finish(); } } else R.endAt = 0;
 }
+const alive = t => R.table.some(p => p.tm === t && !p.left && p.hp > 0);
+const winner = () => { const b = alive('b'), r = alive('r'), s = R.score; return b !== r ? b ? 'b' : 'r' : s.b === s.r ? null : s.b > s.r ? 'b' : 'r'; }; // the team still standing; if time ran out, the one with more kills
 function ouch(p, h, now) { // somebody hit me: from which side?
   const at = R.pos.get(p.id), y = p.see.find(q => q.id === Net.me && q.az != null); R.hurt.push({ t: now, az: at ? Math.atan2(at.x, at.y) : y ? Fuse.wrap(y.az + Math.PI) : null }); if (R.hurt.length > 4) R.hurt.shift(); shake = Math.min(20, shake + 9); Snd.play('hurt', .9); buzz([70, 30, 70]);
 }
@@ -357,20 +378,23 @@ function roomTick(now) {
   if (!Net.code) { if (lobby || playing) { leaveRoom(); say('Room band ho gaya ya connection toot gaya. Dobara judo.'); } return; }
   if (now - R.read > 45) {
     R.read = now; readRoom(now); follow(); const f = Sense.frame(R.list); if ((f?.by) !== (R.frame?.by)) brain.reframe(); R.frame = f; R.pos = brain.where(R.list, now);
-    for (const p of R.list) { const top = Math.max(0, ...p.h.map(h => h.n)); if (!R.old.has(p.id)) { R.old.set(p.id, top); continue; } for (const h of p.h) if (h.n > R.old.get(p.id) && p.in === R.in && playing) { if (h.v === Net.me) ouch(p, h, now); if (h.fin) feed(`${p.name} ne ${h.v === Net.me ? 'aapko' : (mate(h.v)?.name || 'player') + ' ko'} out kiya`); } R.old.set(p.id, Math.max(top, R.old.get(p.id))); }
-    if (playing || !$('end').hidden) tally(now); if (lobby) drawLobby(); drawRadar(now);
+    for (const p of R.list) { const top = Math.max(0, ...p.h.map(h => h.n)); if (!R.old.has(p.id)) { R.old.set(p.id, top); continue; } for (const h of p.h) if (h.n > R.old.get(p.id) && p.in === R.in && playing) { if (h.v === Net.me) ouch(p, h, now); if (h.fin) feed(`${p.name} ne ${h.v === Net.me ? 'aapko' : (mate(h.v)?.name || 'player') + ' ko'}${h.gun === 3 ? ' grenade se' : ''} out kiya`); } R.old.set(p.id, Math.max(top, R.old.get(p.id))); }
+    if (playing) for (const p of R.list) if (p.in === R.in) for (const q of p.g) if (!R.gs.has(p.id + q.key)) { R.gs.add(p.id + q.key); if (q.age < FUSE.s + FOG_MS) incoming(p, q, now); }
+    if (playing || !$('end').hidden) tally(now); if (lobby) { if (R.auto) autoTeam(now); drawLobby(); } drawRadar(now);
   }
   if (now - R.sent > 80 && viewing()) { R.sent = now; const s = brain.shared(Sense.heading(), R.frame), i = v => v == null ? null : Math.round(v * 1000); Net.set({ a: i(s.az), q: i(s.s), m: Math.round(now), z: brain.report(now).map(q => [q.id, Math.round(q.p * 100), i(q.az), Math.round(q.d * 100), Math.round(q.t)]) }); }
 }
 function drawLobby() {
   const who = track ? (track.who ? mate(track.who)?.name || 'Player' : 'Player') + ', ' + Math.round(track.d) + ' m' : 'koi nahi', host = isHost(), n = R.list.filter(p => p.cam).length;
-  const busyNow = R.st[1] === 1 && R.in !== R.st[0], sig = JSON.stringify([R.list.map(p => [p.id, p.name, p.css, p.sync, p.sen]), host, n, Sense.on, Sense.synced, busyNow, Net.up, set.shirt]);
+  const busyNow = R.st[1] === 1 && R.in !== R.st[0], sig = JSON.stringify([R.list.map(p => [p.id, p.name, p.css, p.sync, p.sen, p.tm]), R.team, host, n, Sense.on, Sense.synced, busyNow, Net.up, set.shirt]);
   if ($('seen').textContent !== who) $('seen').textContent = who; if (sig === R.ui) return; R.ui = sig;
   $('roomCode').textContent = Net.code.toUpperCase(); $('invite').hidden = Net.kind !== 'server';
   const state = p => !p.sen ? 'sensor nahi, color se pehchan' : p.sync ? 'disha set' : 'disha baaki';
-  $('people').replaceChildren(...[{ id: Net.me, name: set.name + ' (aap)', css: shirtOf(set.shirt).css, sync: Sense.synced, sen: Sense.on }, ...R.list].map(p => { const li = document.createElement('li'), i = document.createElement('i'), b = document.createElement('b'), s = document.createElement('span'); i.style.background = p.css; b.textContent = p.name; s.textContent = state(p); li.append(i, b, s); return li; }));
+  $('people').replaceChildren(...[{ id: Net.me, name: set.name + ' (aap)', css: shirtOf(set.shirt).css, sync: Sense.synced, sen: Sense.on, tm: R.team }, ...R.list].sort((a, b) => (a.tm > b.tm) - (a.tm < b.tm)).map(p => { const li = document.createElement('li'), i = document.createElement('i'), b = document.createElement('b'), s = document.createElement('span'); li.style.setProperty('--c', TEAM[p.tm].css); i.style.background = p.css; b.textContent = p.name; s.textContent = state(p); li.append(i, b, s); return li; }));
+  const nb = R.list.filter(p => p.tm === 'b').length + (R.team === 'b'), nr = R.list.length + 1 - nb, bare = !nb ? 'Blue' : !nr ? 'Red' : '';
+  for (const [id, t, c] of [['teamB', 'b', nb], ['teamR', 'r', nr]]) { $(id).textContent = `${TEAM[t].name} team (${c})`; $(id).setAttribute('aria-pressed', R.team === t); }
   $('mark').hidden = !Sense.on; $('mark').textContent = Sense.synced ? 'Disha dobara set karo' : 'Disha set karo'; $('mark').classList.toggle('done', Sense.synced);
-  $('begin').hidden = !host || busyNow; $('begin').disabled = !n; $('roomTip').textContent = !Net.up ? 'Connection toot gaya, dobara jud rahe hain.' : busyNow ? 'Match chal raha hai. Agle round mein aap khel paoge.' : !n ? 'Doston ka intezaar. Woh yahi page khol kar is code se judenge.' : host ? '' : `${R.list[0].name} match shuru karega.`; $('roomTip').hidden = !$('roomTip').textContent;
+  $('begin').hidden = !host || busyNow; $('begin').disabled = !n || !!bare; $('roomTip').textContent = !Net.up ? 'Connection toot gaya, dobara jud rahe hain.' : busyNow ? 'Match chal raha hai. Agle round mein aap khel paoge.' : !n ? 'Doston ka intezaar. Woh yahi page khol kar is code se judenge.' : bare ? `${bare} team khaali hai. Kisi ek ko us team mein jaana hoga.` : host ? '' : `${R.list[0].name} match shuru karega.`; $('roomTip').hidden = !$('roomTip').textContent;
 }
 function drawRooms() {
   const l = Net.rooms, k = Net.kind; $('roomsLab').textContent = k === 'server' ? 'Isi Wi-Fi ke rooms' : 'Khule rooms';
@@ -385,34 +409,36 @@ function drawRadar(now) {
   rx.fillStyle = 'rgba(36,20,42,.78)'; rx.beginPath(); rx.arc(c, c, 94, 0, 7); rx.fill(); rx.fillStyle = 'rgba(255,246,238,.16)'; rx.beginPath(); rx.moveTo(c, c); rx.arc(c, c, 92, -1.571 - .3, -1.571 + .3); rx.fill();
   rx.strokeStyle = 'rgba(255,246,238,.3)'; rx.lineWidth = 2; for (const q of [46, 92]) { rx.beginPath(); rx.arc(c, c, q, 0, 7); rx.stroke(); }
   R.pos.forEach((p, id) => { const m = R.table.find(q => q.id === id); if (!m || !m.hp || p.s > 5) return; const d = Math.hypot(p.x, p.y), a = Math.atan2(p.x, p.y) - me, q = Math.min(88, d * 4.6); rx.globalAlpha = clamp(1.3 - p.s / 5, .35, 1); rx.fillStyle = m.css; rx.strokeStyle = '#fff'; rx.lineWidth = 3; rx.beginPath(); rx.arc(c + Math.sin(a) * q, c - Math.cos(a) * q, 9, 0, 7); rx.fill(); rx.stroke(); }); // 46 px = 10 m
+  for (const n of thrown) { if (n.az == null || !n.sh) continue; const a = n.az - me, q = Math.min(88, n.d * 4.6), fog = n.type === 's'; if (fog && now < n.bang) continue; rx.globalAlpha = fog ? .55 * fogK(n, now) : 1; rx.fillStyle = fog ? '#e4dfe2' : '#ffb347'; rx.beginPath(); rx.arc(c + Math.sin(a) * q, c - Math.cos(a) * q, fog ? FOG_R * 4.6 : 6, 0, 7); rx.fill(); }
   rx.globalAlpha = 1; rx.fillStyle = '#fff'; rx.beginPath(); rx.moveTo(c, c - 10); rx.lineTo(c + 8, c + 9); rx.lineTo(c - 8, c + 9); rx.fill();
 }
 
 /* ---------- play ---------- */
 function reset(src, secs) {
   source = src; playing = true; left = secs; gun = 1; ammo = GUNS.map(g => g.mag); person = track = null; votes = {}; cropK = 1; lost = seen = 0; every = 80;
-  marks = []; shots = []; bits = []; splats = []; holes = []; banner = null; empty = false; slow = { n: 0, t: 0 };
+  marks = []; shots = []; bits = []; splats = []; holes = []; thrown = []; nades = { g: 1, s: 1 }; banner = null; empty = false; slow = { n: 0, t: 0 };
   holding = false; reloadUntil = nextShot = recoil = recoilX = kick = shake = punch = 0; shotAt = -1e9; setScope(false);
-  stats = { shots: 0, hits: 0, heads: 0, kills: 0 }; guns?.light(.6); $('hud').classList.remove('dead'); $('life').hidden = !room(); $('radar').hidden = true; $('lifeBar').style.width = '100%'; $('lifeNum').textContent = '100'; $('life').classList.remove('low');
+  stats = { shots: 0, hits: 0, heads: 0, kills: 0 }; guns?.light(.6); $('hud').classList.remove('dead'); $('hud').classList.toggle('team', room()); drawNades(); $('life').hidden = !room(); $('radar').hidden = true; $('lifeBar').style.width = '100%'; $('lifeNum').textContent = '100'; $('life').classList.remove('low');
   $('start').hidden = $('end').hidden = true; $('hud').hidden = false; demo.hidden = src === 'cam'; $('feed').replaceChildren(); drawGuns(); drawBoard();
 }
 function start(src) { // one phone only
   dead = lobby = false; foes = set.mode === 'color' ? set.foes.map(id => ({ id, name: colorOf(id).name, css: colorOf(id).css, hp: 100 })) : [{ id: '*', name: 'Target', css: '#fff6ee', hp: 100 }];
   layout(set.mode === 'color' ? set.foes : COLORS.map(c => c.id)); reset(src, MATCH_S); Snd.play('rackFwd', .8); if (src === 'demo') feed('Drag karke nishana lagao');
 }
-const line = (el, rows) => el.replaceChildren(...rows.flatMap(([a, b]) => { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; return [x, y]; }));
+const line = (el, rows) => el.replaceChildren(...rows.flatMap(([a, b, c]) => { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; if (c) { x.style.color = y.style.color = c; x.style.fontWeight = 800; } return [x, y]; }));
 const mine = () => [['Headshots', stats.heads], ['Goliyan chali', stats.shots], ['Nishana', (stats.shots ? Math.round(stats.hits / stats.shots * 100) : 0) + '%']];
 function stop(title) {
   playing = holding = false; setScope(false); closeCam(); demo.hidden = false; layout(COLORS.map(c => c.id)); $('hud').hidden = true; $('end').hidden = false; $('endTitle').textContent = title;
   line($('stats'), [['Kills', stats.kills], ...mine()]); $('again').textContent = 'Phir se khelo'; $('home').textContent = 'Settings';
 }
-function finish() { playing = holding = false; setScope(false); $('hud').hidden = true; $('end').hidden = false; Snd.play('kill', .8); results(); }
+function finish() { noVs(); playing = holding = false; setScope(false); $('hud').hidden = true; $('end').hidden = false; Snd.play('kill', .8); results(); }
 function results() { // drawn again if a late report changes the table
-  const t = [...R.table].sort((a, b) => (b.hp > 0) - (a.hp > 0) || b.kills - a.kills || b.dealt - a.dealt), up = t.filter(p => p.hp), w = up.length ? t[0] : null;
-  $('endTitle').textContent = !w ? 'Barabari!' : w.me ? 'Aap jeet gaye!' : 'Jeet: ' + w.name;
-  line($('stats'), [...t.map(p => [p.name + (p.me ? ' (aap)' : ''), `${p.kills} kill, ${Math.round(p.dealt)} damage`]), ...mine()]); $('again').textContent = 'Room mein wapas'; $('home').textContent = 'Room chhodo';
+  const w = winner(), order = w === 'r' ? ['r', 'b'] : ['b', 'r'];
+  $('endTitle').textContent = !w ? 'Barabari!' : w === R.team ? 'Aapki team jeet gayi!' : TEAM[w].name + ' team jeet gayi';
+  line($('stats'), [...order.flatMap(t => [[TEAM[t].name + ' team', `${R.score[t]} kill`, TEAM[t].css], ...R.table.filter(p => p.tm === t).sort((a, b) => b.kills - a.kills || b.dealt - a.dealt).map(p => [p.name + (p.me ? ' (aap)' : p.left ? ' (chala gaya)' : ''), `${p.kills} kill, ${Math.round(p.dealt)} damage`])]), ...mine()]); $('again').textContent = 'Room mein wapas'; $('home').textContent = 'Room chhodo';
 }
 function drawBoard() {
+  if (room()) for (const [id, t] of [['scoreB', 'b'], ['scoreR', 'r']]) { $(id).querySelector('b').textContent = R.score[t]; $(id).classList.toggle('us', R.team === t); }
   $('board').replaceChildren(...foes.map(f => { const d = document.createElement('div'); d.className = 'foe' + (f.hp <= 0 ? ' out' : ''); d.style.setProperty('--c', f.css); d.textContent = f.name;
     const i = document.createElement('i'), b = document.createElement('b'); b.style.width = Math.max(0, f.hp) + '%'; i.append(b); d.append(i); return d; }));
 }
@@ -442,29 +468,98 @@ function shoot(t) {
   recoil = Math.min(110, recoil + g.kick * (scoped ? .7 : 1)); recoilX += rnd(-.5, .5) * g.kick * .6;
   if (!ammo[gun]) reload();
 }
-const paintCss = () => (room() ? shirtOf(set.shirt) : colorOf(set.mine)).css;
+const paintCss = () => (room() ? TEAM[R.team] : colorOf(set.mine)).css;
 function land(s, t) { // the bullet arrives
   const { part, p, aim: at } = s, big = s.gun === 2, ink = paintCss();
   if (!part) return miss(at, big);
   let f = foes[0], why = '';
-  if (room()) { f = p.who && foes.find(o => o.id === p.who); why = !p.who ? 'Pehchan nahi hui' : !f ? 'Is round mein nahi' : f.hp <= 0 ? f.name + ' out hai' : ''; }
+  if (room()) { f = p.who && foes.find(o => o.id === p.who); why = !p.who ? 'Pehchan nahi hui' : !f ? 'Is round mein nahi' : f.tm === R.team ? 'Apni team hai!' : f.hp <= 0 ? f.name + ' out hai' : ''; }
   else if (set.mode === 'color') { f = foes.find(o => o.id === p.color); why = !p.color ? 'Color saaf nahi' : !f ? colorOf(p.color).name + ' game mein nahi' : f.hp <= 0 ? f.name + ' out hai' : ''; }
   if (why) { burst(at, .8, { star: 60, puffs: 4, sparks: 8, chips: 0, color: '#cfc4c0' }); if (!marks.some(m => m.miss && t - m.t < 600)) marks.push({ at, t, txt: why, miss: 1 }); return; }
   if (f.hp <= 0) return;
   const d = Math.round(GUNS[s.gun].dmg * PART[part].x), size = clamp(p.t / 95, .45, scoped ? 1.3 : 1.7) * (big ? 1.35 : 1);
-  f.hp -= d; stats.hits++; if (part === 'head') stats.heads++;
-  if (room()) { R.k[f.id] = (R.k[f.id] || 0) + d; if (f.hp <= 0) R.f[f.id] = 1; R.h.push([++R.n, f.id, d, ['body', 'head', 'limb'].indexOf(part), s.gun, f.hp <= 0 ? 1 : 0]); R.h = R.h.slice(-5); Net.set({ k: { ...R.k }, f: { ...R.f }, h: R.h }); }
+  stats.hits++; if (part === 'head') stats.heads++;
   burst(at, size, { star: big ? 170 : 105, puffs: big ? 14 : 7, sparks: big ? 26 : 13, chips: big ? 20 : 9, size: 36, last: big ? 1 : .7, color: ink });
   const m = splat(p, at, part, ink, big); m.id = f.id; const list = p.fig ? p.fig.splats : splats; list.push(m); if (list.length > 14) list.shift();
-  marks.push({ at, t, txt: String(d), head: part === 'head' }); Snd.play(part === 'head' ? 'head' : 'hit', .9); buzz(30);
+  Snd.play(part === 'head' ? 'head' : 'hit', .9); buzz(30); harm(f, d, { part, gun: s.gun, fig: p.fig, at, t, size });
+}
+function harm(f, d, { part, gun: by, fig, at, t, size }) { // take d off f, tell the room, and see whether f is out
+  const head = part === 'head', ink = paintCss(); f.hp -= d;
+  if (room()) { R.k[f.id] = (R.k[f.id] || 0) + d; if (f.hp <= 0) R.f[f.id] = 1; R.h.push([++R.n, f.id, d, ['body', 'head', 'limb'].indexOf(part), by, f.hp <= 0 ? 1 : 0]); R.h = R.h.slice(-5); Net.set({ k: { ...R.k }, f: { ...R.f }, h: R.h }); }
+  marks.push({ at, t, txt: String(d), head });
   if (f.hp <= 0) {
-    stats.kills++; Snd.play('kill', .7, 1, .08); buzz([60, 40, 110]); feed(`${f.name} out${part === 'head' ? ', headshot' : ''}`); banner = { t, txt: part === 'head' ? 'Headshot!' : f.id === '*' ? 'Target out!' : f.name + ' out!', c: f.css };
+    stats.kills++; Snd.play('kill', .7, 1, .08); buzz([60, 40, 110]); feed(`${f.name} out${head ? ', headshot' : by === 3 ? ', grenade' : ''}`); banner = { t, txt: head ? 'Headshot!' : f.id === '*' ? 'Target out!' : f.name + ' out!', c: f.css };
     burst(at, size * 1.35, { star: 210, puffs: 11, sparks: 22, chips: 24, size: 42, last: 1, pv: 260, color: ink });
-    if (p.fig) p.fig.fall = t;
-    if (f.id === '*') { const fig = p.fig; setTimeout(() => { if (foes[0] === f) { f.hp = 100; splats = []; drawBoard(); } if (fig) { fig.fall = 0; fig.splats = []; fig.out = performance.now() + 900; } }, 1500); }
+    if (fig) fig.fall = t;
+    if (f.id === '*') setTimeout(() => { if (foes[0] === f) { f.hp = 100; splats = []; drawBoard(); } if (fig) { fig.fall = 0; fig.splats = []; fig.out = performance.now() + 900; } }, 1500);
     else if (!room() && foes.every(o => o.hp <= 0)) { const m2 = foes; setTimeout(() => playing && foes === m2 && stop('Aap jeet gaye'), 1400); }
   }
   drawBoard();
+}
+
+/* ---------- grenade and smoke: one of each per match ---------- */
+/* A thrown thing lies at a bearing and a distance from this phone. az: room direction if sh, else this phone's own sensor angle.
+   Without a sensor it stays where it was on the screen; in the drawn range it has a place in that scene.
+   The thrower's phone works out who was hit, just as with bullets. Smoke hides whoever is behind it, on every phone. */
+const ownAz = n => n.az == null ? null : n.sh ? (o => o == null ? null : Fuse.wrap(n.az - o))(brain.shared(0, R.frame).az) : n.az;
+const fogK = (n, t) => clamp((t - n.bang) / 900, 0, 1) * clamp((n.bang + FOG_MS - t) / 2500, 0, 1), foggy = t => thrown.filter(n => n.type === 's' && t > n.bang + 350 && t < n.bang + FOG_MS - 1200);
+function fogged(az, d) { // is the line from me to a person at bearing az, d metres away, blocked by smoke?
+  return az != null && foggy(performance.now()).some(n => { const a = ownAz(n); return a != null && seg(Fuse.spot(a, n.d), [0, 0], Fuse.spot(az, d)) < FOG_R * .85; });
+}
+function fogOn(p, t) { // smoke without a known place: on the screen where it was thrown, or around the player who threw it
+  return foggy(t).some(n => { if (n.demo || ownAz(n) != null) return false; if (n.own) { const s = where(n); return s && p.d > n.d - 2 && Math.hypot(p.ms[0] - s.x, p.ms[1] - s.y) < FOG_R * s.m; } if (p.who !== n.who) return false; n.seen = { x: p.mh[0], y: p.mh[1] + p.t * 1.6, m: p.t * 2, t }; return true; });
+}
+const fogFig = (x, d, t) => source === 'demo' && foggy(t).some(n => d > n.d - .25 && Math.abs(x - n.x) < FOG_R * .85 * where(n).m / zoom);
+function where(n) { // the spot on the ground, on the screen now; m = px per metre there
+  if (n.demo) { const z = zoom * (1 + punch), u = clamp(H / 640, .8, 1.5) * z; return { x: W / 2 + (n.x + panX) * z + sx, y: H / 2 + (panY - 40) * z + sy + 124 / n.d * u, m: 108 / n.d * u }; }
+  const F = lens(), a = ownAz(n); if (a != null) { const A = Sense.axes(picTime()), e = -Math.atan(1.4 / n.d), r = A && Sense.proj([Math.sin(a) * Math.cos(e), Math.cos(a) * Math.cos(e), Math.sin(e)], F, A); return r ? { x: r[0] + W / 2, y: r[1] + H / 2, m: F / n.d } : null; }
+  if (n.own) return { x: W / 2, y: H / 2 + F / n.d * .9, m: F / n.d }; return n.seen && performance.now() - n.seen.t < 900 ? n.seen : null;
+}
+function drawNades() { for (const [id, k] of [['frag', 'g'], ['smoke', 's']]) $(id).disabled = !nades[k]; }
+function toss(type) {
+  const t = performance.now(); if (!playing || dead || !nades[type] || (room() && t < R.free)) return; nades[type] = 0; drawNades();
+  const p = person && t - person.at < 900 && Math.abs(person.ms[0] - W / 2) < Math.max(70, person.t * 1.6) ? person : null, n = { type, t, bang: t + FUSE[type], own: true, who: Net.me, from: [W * .3, H + 30], az: null, sh: false, rot: rnd(0, 6) };
+  if (source === 'demo') Object.assign(n, { demo: true, x: -panX, d: p?.fig?.d || 1.3 });
+  else { // as far as the player in the crosshair, else where the phone points at the ground, else 9 m
+    const A = Sense.axes(t), e = A ? Sense.el(A.f) : 0, raw = Sense.heading(t), s = room() ? brain.shared(raw, R.frame).az : null;
+    n.d = clamp(p ? p.d : e < -.12 ? 1.4 / Math.tan(-e) : 9, 2, 20); n.az = s ?? raw; n.sh = s != null;
+    if (room()) { R.g.push([Date.now(), type === 's' ? 1 : 0, s == null ? null : Math.round(s * 1000), Math.round(n.d * 100), Math.round(t)]); R.g = R.g.slice(-2); Net.set({ g: R.g }); }
+  }
+  thrown.push(n); Snd.play('magOut', .8, 1.2); Snd.play('dry', .5, .8, .12); buzz(25);
+}
+function incoming(p, q, now) { // somebody else threw one: where is it, seen from here?
+  const y = p.see.find(z => z.id === Net.me && z.az != null), at = R.pos.get(p.id) || (y && (v => ({ x: v[0], y: v[1] }))(Fuse.spot(y.az + Math.PI, y.d))), t = now - q.age, n = { type: q.type, t, bang: t + FUSE[q.type], own: false, who: p.id, az: null, sh: false, d: 8, rot: rnd(0, 6) };
+  if (at && q.az != null && brain.shared(0, R.frame).az != null) { const [x, z] = Fuse.spot(q.az, q.d); n.az = Math.atan2(at.x + x, at.y + z); n.d = Math.max(.6, Math.hypot(at.x + x, at.y + z)); n.sh = true; }
+  thrown.push(n); feed(`${p.name}: ${q.type === 's' ? 'smoke' : 'grenade'}!`);
+  if (q.type === 'g' && p.tm !== R.team && !dead && (n.az == null || n.d < 7)) { banner = { t: now, txt: 'Grenade! Bhaago!', c: '#ffb347' }; for (const s of [0, .22, .44]) Snd.play('beep', .7, 1.3, s); buzz([40, 60, 40]); }
+}
+const blast = m => m > 5.5 ? 0 : Math.round(clamp(120 * (1 - (m - 1) / 4.5), 0, 110)); // damage at m metres: deadly up to 1.7 m, nothing beyond 5.5 m
+function bang(n, t) {
+  const s = where(n), near = n.demo ? .9 : clamp(1.15 - n.d / 22, .3, 1); if (n.type === 's') { Snd.play('hiss', near * .8); return; }
+  Snd.play('boom', near); shake = Math.min(20, shake + 20 * near); buzz([90, 40, 60]);
+  if (s) { const k = clamp(s.m * 2.4 / 100, .5, 3.2), at = [s.x, s.y - s.m * .5]; burst(at, k, { star: 260, puffs: 16, sparks: 34, chips: 26, size: 52, last: 1.5, pv: 260, color: '#5d4f4c', chip: '#3a2d2c' }); burst(at, k * .7, { star: 150, puffs: 10, sparks: 0, chips: 0, size: 44, last: .5, pv: 200, color: '#ff9a3c' }); }
+  if (!n.own) return; const got = [], p = person && t - person.at < 900 ? person : null, inView = () => s && p ? Math.hypot((p.mh[0] - s.x) / s.m, n.d - p.d) : 99;
+  if (n.demo) { const l = figs.filter(f => f.live && !f.fall && f.out < t).map(f => ({ fig: f, m: Math.hypot((f.x + f.mv - n.x) * zoom / s.m, (f.d - n.d) * 3) })).sort((a, b) => a.m - b.m); if (set.mode === 'color') for (const q of l) got.push({ ...q, f: foes.find(o => o.id === q.fig.c.id) }); else if (l[0]) got.push({ ...l[0], f: foes[0] }); }
+  else if (room()) { const c = n.sh && Fuse.spot(n.az, n.d); for (const f of foes) { if (f.tm === R.team) continue; const q = R.pos.get(f.id); got.push({ f, m: Math.min(c && q && q.s < 3 ? Math.hypot(q.x - c[0], q.y - c[1]) : 99, p?.who === f.id ? inView() : 99) }); } }
+  else if (p) got.push({ f: set.mode === 'color' ? foes.find(o => o.id === p.color) : foes[0], m: inView() });
+  let any = false; for (const q of got) { const d = blast(q.m); if (!q.f || q.f.hp <= 0 || d < 5) continue; any = true; const seenNow = p && (q.fig ? p.fig === q.fig : !room() || p.who === q.f.id); harm(q.f, d, { part: 'body', gun: 3, fig: q.fig, at: seenNow ? [...p.ms] : s ? [s.x + rnd(-40, 40), s.y - s.m] : [W / 2, H * .4], t, size: 1 }); }
+  if (!any) feed('Grenade kisi ko nahi laga');
+}
+const mist = () => sprites.mist ||= (() => { const k = document.createElement('canvas'); k.width = k.height = 192; const g = k.getContext('2d'); for (let i = 0; i < 70; i++) { const a = rnd(0, 6.3), d = Math.sqrt(Math.random()) * 58, r = rnd(16, 38), x = 96 + Math.cos(a) * d, y = 96 + Math.sin(a) * d, v = Math.round(rnd(188, 236)), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${v},${v - 3},${v},.42)`); q.addColorStop(1, `rgba(${v},${v - 3},${v},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); } return k; })();
+function drawThrown(t) {
+  for (const n of thrown) {
+    if (!n.done && t >= n.bang) { n.done = true; if (t - n.bang < 1500) bang(n, t); }
+    const s = where(n), fog = n.type === 's';
+    if (t < n.bang) { if (!s) continue; const q = clamp((t - n.t) / FLY, 0, 1), up = Math.sin(q * Math.PI), from = n.from || [s.x, s.y - s.m * 3], x = from[0] + (s.x - from[0]) * q, y = from[1] + (s.y - from[1]) * q - up * H * (n.own ? .2 : .05), r = n.own ? 34 * (1 - q) ** 1.6 + Math.max(5, s.m * .1) : Math.max(6, s.m * .12);
+      if (q >= 1 && !fog) { const w = (t - n.t) / 260 % 1; mx.globalAlpha = 1 - w; mx.strokeStyle = '#ff5a3c'; mx.lineWidth = 3; mx.beginPath(); mx.ellipse(s.x, s.y, s.m * (.4 + w * 1.6), s.m * (.4 + w * 1.6) * .35, 0, 0, 7); mx.stroke(); mx.globalAlpha = 1; }
+      mx.save(); mx.translate(x, y); mx.rotate(n.rot + q * 9); mx.lineWidth = Math.max(1.5, r * .16); mx.strokeStyle = 'rgba(20,14,22,.8)'; mx.fillStyle = fog ? '#aab3bd' : '#6f9a4a'; mx.beginPath(); fog ? mx.rect(-r * .6, -r, r * 1.2, r * 2) : mx.ellipse(0, 0, r * .8, r, 0, 0, 7); mx.fill(); mx.stroke(); mx.fillStyle = fog ? '#fff6ee' : '#d8dde0'; mx.fillRect(-r * .35, -r * 1.35, r * .9, r * .4); mx.restore(); continue; }
+    if (!fog || t > n.bang + FOG_MS) continue; const k = fogK(n, t), e = 1 - (1 - clamp((t - n.bang) / 1100, 0, 1)) ** 2;
+    if (!n.demo && ownAz(n) != null && n.d < FOG_R) { mx.globalAlpha = k * .93; mx.fillStyle = '#cfcacf'; mx.fillRect(0, 0, W, H); } // standing in it
+    if (!s) continue; const R0 = FOG_R * s.m * e, cy = s.y - 1.15 * s.m; if (s.x + R0 * 1.8 < 0 || s.x - R0 * 1.8 > W) continue;
+    const im = mist(); for (let i = 0; i < 15; i++) { const a = i * 2.4 + n.rot, d = Math.sqrt(i / 15) * R0 * .72, w = still ? 0 : Math.sin(t / 1700 + i * 1.9) * R0 * .07, r = R0 * (.72 + (i * 7 % 5) * .07); mx.globalAlpha = k * .95; mx.save(); mx.translate(s.x + Math.cos(a) * d + w, cy + Math.sin(a) * d * .72 - (still ? 0 : (t - n.bang) / 1e4 * R0 * .1)); mx.rotate(a + (still ? 0 : t / 5200 * (i & 1 ? 1 : -1))); mx.drawImage(im, -r, -r, r * 2, r * 2); mx.restore(); }
+    mx.globalAlpha = 1;
+  }
+  mx.globalAlpha = 1; thrown = thrown.filter(n => t < n.bang + (n.type === 's' ? FOG_MS : 100));
 }
 function miss(at, big) {
   const k = big ? 1.5 : 1;
@@ -481,11 +576,12 @@ function drawMid(t, dt) {
   const p = person, pal = p && room() ? mate(p.who) : null, f = p && (room() ? foes.find(o => o.id === p.who) : set.mode === 'practice' ? foes[0] : foes.find(o => o.id === p.color));
   if (p && !p.fig && f) { const a = splats.filter(s => s.id === f.id); if (a.length) paint(mx, p, a, t); }
   if (p) { // frame and health of the player in view
-    const col = pal ? pal.css : p.color && set.mode === 'color' ? colorOf(p.color).css : '#fff6ee', a = p.head[1] - p.hr * 1.3, b = p.mh[1] + p.t * .15, m = (p.ms[0] + p.head[0]) / 2, w = Math.max(p.br, p.hr) * 1.5, l = Math.max(8, p.t * .22);
+    const col = pal ? TEAM[teamOf(p.who)].css : p.color && set.mode === 'color' ? colorOf(p.color).css : '#fff6ee', a = p.head[1] - p.hr * 1.3, b = p.mh[1] + p.t * .15, m = (p.ms[0] + p.head[0]) / 2, w = Math.max(p.br, p.hr) * 1.5, l = Math.max(8, p.t * .22);
     mx.lineCap = 'round'; for (const [c, q] of [['rgba(25,10,30,.55)', 6], [col, 3]]) { mx.strokeStyle = c; mx.lineWidth = q; mx.beginPath(); for (const [i, j] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { const px = m + i * w, py = j ? b : a; mx.moveTo(px - i * l, py); mx.lineTo(px, py); mx.lineTo(px, py + (j ? -l : l)); } mx.stroke(); }
     if (f && f.hp > 0) { mx.fillStyle = 'rgba(25,10,30,.7)'; mx.fillRect(m - w, a - 15, w * 2, 8); mx.fillStyle = f.hp < 35 ? '#ff4550' : '#fff'; mx.fillRect(m - w + 1.5, a - 13.5, (w * 2 - 3) * f.hp / 100, 5); }
     const tag = [pal?.name, p.d ? Math.round(p.d) + ' m' : ''].filter(Boolean).join('  '); if (tag) { mx.font = '600 17px Saira,system-ui,sans-serif'; mx.textAlign = 'center'; mx.lineJoin = 'round'; mx.lineWidth = 5; mx.strokeStyle = 'rgba(25,10,30,.8)'; mx.fillStyle = '#fff'; mx.strokeText(tag, m, a - 23); mx.fillText(tag, m, a - 23); }
   }
+  if (playing) drawThrown(t);
   for (const s of shots) { // tracer: a hot streak that thins out with distance
     const q = (t - s.t) / GUNS[s.gun].fly, big = s.gun === 2; if (q >= 1 && !s.done) { s.done = true; land(s, t); }
     const at = v => { const e = 1 - (1 - clamp(v, 0, 1)) ** 2.1; return [s.from[0] + (s.aim[0] - s.from[0]) * e, s.from[1] + (s.aim[1] - s.from[1]) * e, 1 - e]; };
@@ -508,7 +604,7 @@ function drawMid(t, dt) {
 /* ---------- overlay above the gun: scope, crosshair, numbers ---------- */
 function drawFx(t) {
   cx.clearRect(0, 0, W, H); if (!viewing()) return;
-  const x = W / 2 + recoilX, y = H / 2 - recoil, p = person, part = hitPart([x, y], p), sniping = scoped && gun === 2;
+  const x = W / 2 + recoilX, y = H / 2 - recoil, p = person, us = ally(p), part = us ? null : hitPart([x, y], p), sniping = scoped && gun === 2;
   if (lobby) { for (const [c, w] of [['rgba(25,10,30,.7)', 6], ['#fff', 3]]) { cx.strokeStyle = c; cx.lineWidth = w; cx.lineCap = 'round'; cx.beginPath(); cx.arc(W / 2, H / 2, 20, 0, 7); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { cx.moveTo(W / 2 + i * 12, H / 2 + j * 12); cx.lineTo(W / 2 + i * 32, H / 2 + j * 32); } cx.stroke(); } return; }
   if (dead) { cx.fillStyle = 'rgba(24,8,28,.5)'; cx.fillRect(0, 0, W, H); }
   if (room()) for (const h of R.hurt) { // red edge, and an arc towards the shooter
@@ -529,8 +625,8 @@ function drawFx(t) {
     if (!m.miss && q < .3) { const o = q * 26; cx.strokeStyle = m.head ? '#ff4550' : '#fff'; cx.lineWidth = 4.5; cx.lineCap = 'round'; cx.beginPath(); for (const i of [-1, 1]) for (const j of [-1, 1]) { cx.moveTo(a + i * (8 + o), b + j * (8 + o)); cx.lineTo(a + i * (22 + o), b + j * (22 + o)); } cx.stroke(); } }
   if (banner) { const q = (t - banner.t) / (banner.long ? 3200 : 1500); if (q >= 1) banner = null; else { const s = still ? 1 : 1 + Math.max(0, 1 - q * 9) * 1.2; cx.globalAlpha = Math.min(1, (1 - q) * 3); cx.textAlign = 'center'; cx.font = `800 ${Math.min(64, W * .15, W * 2.1 / banner.txt.length) * s}px "Saira Condensed","Arial Narrow",sans-serif`; cx.lineWidth = 9; cx.strokeStyle = 'rgba(25,10,30,.9)'; cx.fillStyle = banner.c; cx.strokeText(banner.txt, W / 2, H * .27); cx.fillText(banner.txt, W / 2, H * .27); } }
   cx.globalAlpha = 1;
-  if (room() && t < R.free) { cx.textAlign = 'center'; cx.lineJoin = 'round'; cx.lineWidth = 9; cx.strokeStyle = 'rgba(25,10,30,.9)'; cx.fillStyle = '#fff'; for (const [s, px, y] of [['Chhup jao!', 46, H * .24], [String(Math.ceil((R.free - t) / 1000)), 96, H * .24 + 92]]) { cx.font = `800 ${px}px "Saira Condensed","Arial Narrow",sans-serif`; cx.strokeText(s, W / 2, y); cx.fillText(s, W / 2, y); } }
-  const who = p && (room() ? mate(p.who)?.name || 'Kaun hai? Nishana tikao' : set.mode === 'practice' ? 'Player mila' : p.color ? colorOf(p.color).name : 'Color saaf nahi'), txt = dead ? 'Aap out ho. Baaki match dekho.' : p ? who + (part ? ' · ' + PART[part].name : '') : 'Target dhoondho';
+  if (room() && t < R.free && $('vs').hidden) { cx.textAlign = 'center'; cx.lineJoin = 'round'; cx.lineWidth = 9; cx.strokeStyle = 'rgba(25,10,30,.9)'; cx.fillStyle = '#fff'; for (const [s, px, y] of [['Chhup jao!', 46, H * .24], [String(Math.ceil((R.free - t) / 1000)), 96, H * .24 + 92]]) { cx.font = `800 ${px}px "Saira Condensed","Arial Narrow",sans-serif`; cx.strokeText(s, W / 2, y); cx.fillText(s, W / 2, y); } }
+  const who = p && (room() ? mate(p.who)?.name || 'Kaun hai? Nishana tikao' : set.mode === 'practice' ? 'Player mila' : p.color ? colorOf(p.color).name : 'Color saaf nahi'), txt = dead ? 'Aap out ho. Baaki match dekho.' : p ? who + (us ? ' · apni team' : part ? ' · ' + PART[part].name : '') : 'Target dhoondho';
   if ($('lock').textContent !== txt) $('lock').textContent = txt;
 }
 
@@ -591,6 +687,8 @@ $('skip').onclick = () => { $('aim').hidden = true; $('lobby').hidden = false; }
 $('set').onclick = () => { $('skip').click(); if (Sense.mark()) { brain.reframe(); R.frame = null; Net.set({ y: 1, l: Sense.landmark == null ? null : Math.round(Sense.landmark * 1000) }); Snd.play('rackFwd', .7); buzz(30); R.ui = ''; } };
 $('begin').onclick = () => { if (!isHost() || !R.list.length) return; const r = Math.max(R.st[0], ...R.list.map(p => p.st?.[0] || 0)) + 1; R.st = [r, 1]; begin(r); };
 $('leave').onclick = leaveRoom;
+$('teamB').onclick = () => { R.auto = false; setTeam('b'); }; $('teamR').onclick = () => { R.auto = false; setTeam('r'); };
+$('frag').onclick = () => toss('g'); $('smoke').onclick = () => toss('s');
 $('invite').onclick = async () => { const url = location.origin + '/#' + Net.code; try { if (navigator.share) await navigator.share({ title: 'Rang Strike AR', text: 'Mere room mein aao: ' + Net.code.toUpperCase(), url }); else { await navigator.clipboard.writeText(url); $('invite').textContent = 'Link copy ho gaya'; setTimeout(() => $('invite').textContent = 'Link bhejo', 2000); } } catch {} };
 $('again').onclick = () => { Snd.start(); if (room()) toLobby(); else source === 'cam' ? playCam() : start('demo'); };
 $('home').onclick = () => { if (room()) return leaveRoom(); $('end').hidden = true; $('start').hidden = false; };
@@ -600,6 +698,14 @@ const fire = $('fire');
 fire.addEventListener('pointerdown', e => { e.preventDefault(); try { fire.setPointerCapture(e.pointerId); } catch {} holding = true; shoot(performance.now()); });
 for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) fire.addEventListener(n, () => holding = false);
 document.addEventListener('contextmenu', e => { if (playing) e.preventDefault(); });
+/* iPhone: Safari ignores the zoom limits of the page, so stop its gestures here. A quick second tap would zoom in; it still counts as a tap. */
+for (const n of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(n, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false }); // two thumbs on the buttons are not a pinch
+let tapAt = 0, downAt = [0, 0]; document.addEventListener('touchstart', e => { const c = e.changedTouches[0]; downAt = [c.clientX, c.clientY]; }, { passive: true });
+document.addEventListener('touchend', e => {
+  const t = performance.now(), fast = t - tapAt < 400, c = e.changedTouches[0]; tapAt = t; if (!fast || !e.cancelable || e.target.closest?.('input')) return;
+  e.preventDefault(); const b = e.target.closest?.('button'); if (b && b.id !== 'fire' && !b.disabled && Math.hypot(c.clientX - downAt[0], c.clientY - downAt[1]) < 12) b.click();
+}, { passive: false });
 let drag = null; const st = $('stage');
 st.addEventListener('pointerdown', e => { if (playing && source === 'demo') { drag = [e.clientX, e.clientY]; try { st.setPointerCapture(e.pointerId); } catch {} } });
 st.addEventListener('pointermove', e => { if (!drag) return; panX = clamp(panX + (e.clientX - drag[0]) / zoom, -800, 800); panY = clamp(panY + (e.clientY - drag[1]) / zoom, -130, 170); drag = [e.clientX, e.clientY]; });
@@ -607,7 +713,7 @@ for (const n of ['pointerup', 'pointercancel']) st.addEventListener(n, () => dra
 addEventListener('keydown', e => {
   if (!playing) return; const k = e.key.toLowerCase();
   if (k === ' ') { e.preventDefault(); if (!e.repeat) { holding = true; shoot(performance.now()); } }
-  else if (k === 'r') reload(); else if (k === 'e') $('scope').click(); else if (k === '1' || k === '2' || k === '3') pick(+k - 1);
+  else if (k === 'r') reload(); else if (k === 'e') $('scope').click(); else if (k === 'g') toss('g'); else if (k === 'f') toss('s'); else if (k === '1' || k === '2' || k === '3') pick(+k - 1);
   else if (source === 'demo' && k.startsWith('arrow')) { e.preventDefault(); const s = 14 / zoom; panX += k === 'arrowleft' ? s : k === 'arrowright' ? -s : 0; panY += k === 'arrowup' ? s : k === 'arrowdown' ? -s : 0; }
 });
 addEventListener('keyup', e => { if (e.key === ' ') holding = false; });

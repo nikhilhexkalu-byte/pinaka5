@@ -19,10 +19,13 @@ const Snd = (() => {
   const ring = (fs, dec, at = 0) => () => t => t < at ? 0 : fs.reduce((s, f, i) => s + Math.sin(TAU * f * (t - at) + i) / (i + 1), 0) * Math.exp(-(t - at) * dec);
   const tick = (dec, at = 0) => () => { let q = 0; return t => { const n = Math.random() * 2 - 1, v = n - q * .7; q = n; return t < at ? 0 : v * Math.exp(-(t - at) * dec); }; };
   const scrape = (at, len, f) => sr => { let a = 0; const k = 1 - Math.exp(-TAU * f / sr); return t => { const n = Math.random() * 2 - 1; a += k * (n - a); return t < at || t > at + len ? 0 : (n - a) * Math.sin((t - at) / len * 3.1416) * (.6 + .4 * Math.sin(t * 900)); }; };
+  const hiss = dec => () => { let q = 0; return t => { const n = Math.random() * 2 - 1, v = n - q * .75; q = n; return v * Math.min(1, t * 9) * Math.exp(-t * dec); }; };
   function build() {
     B.shot0 = mix(.9, [[.55, crack(200)], [1, blast(6200, 700, 22, 24)], [.8, thump(260, 70, 30, 24)], [.28, rumble(900, 7)]], 2.4, [[.11, .22], [.25, .12]]);
     B.shot1 = mix(1, [[.6, crack(230)], [1, blast(7000, 600, 26, 26)], [.95, thump(210, 55, 26, 20)], [.34, rumble(760, 6.5)]], 3, [[.1, .24], [.22, .15], [.38, .08]]);
     B.shot2 = mix(2.4, [[.7, crack(120)], [1.1, blast(8500, 420, 11, 9)], [1.25, thump(180, 34, 13, 7)], [.6, rumble(520, 2.4)]], 3.6, [[.14, .34], [.33, .24], [.6, .16], [.95, .09]]);
+    B.boom = mix(2.4, [[.6, crack(60)], [1.2, blast(3200, 130, 7, 5)], [1.4, thump(100, 28, 6, 4.5)], [.7, rumble(320, 2.1)]], 3.6, [[.2, .3], [.46, .2], [.8, .1]]);
+    B.hiss = mix(2.6, [[1, hiss(1.3)], [.5, thump(160, 70, 30, 22)]]);
     B.magOut = mix(.28, [[.8, tick(260)], [.6, ring([1450, 2300, 3900], 70)], [.5, scrape(.03, .16, 2400)]]);
     B.magIn = mix(.34, [[.9, thump(240, 90, 40, 38)], [.8, tick(180)], [.7, ring([980, 1730, 2900], 48)], [.8, tick(300, .055)], [.5, ring([2100, 3600], 80, .055)]], 1.6);
     B.rackBack = mix(.24, [[.7, scrape(0, .12, 1800)], [.8, tick(240, .1)], [.6, ring([1250, 2500, 4100], 60, .1)]], 1.4);

@@ -21,7 +21,10 @@ Server **ek hi instance** par chalna chahiye, kyunki rooms usi ki memory mein re
 1. Link phone ke Chrome ya Safari mein kholo, **Room 2-6** chuno, naam aur aaj pehni t-shirt ka color daalo.
 2. Ek player **Room banao** dabaye. Isi Wi-Fi ke doston ko room apne aap dikhega; baaki log 4 akshar ka code daalein.
 3. Sab ek saath khade hokar door ki ek hi cheez par crosshair rakhein aur **Disha set karo** dabayein.
-4. Room banane wala **Match shuru karo** dabaye. 6 second chhupne ke liye milte hain.
+4. **Blue** ya **Red team** chuno. Naya player apne aap chhoti team mein jaata hai, par badal sakta hai.
+5. Room banane wala **Match shuru karo** dabaye. Pehle Blue vs Red ka intro aata hai, phir 6 second chhupne ke liye milte hain.
+6. Upar dono teams ka score (kills) dikhta hai. Jis team ke saare player out ho jaayein woh haar jaati hai; time khatam hone par zyada kills wali team jeetti hai. Apni team ko goli nahi lagti.
+7. Har player ko ek match mein **1 grenade** aur **1 smoke** milta hai. Dono wahan girte hain jahan crosshair hai. Smoke ke peeche khada player 12 second tak nishane par nahi aata.
 
 ## Files
 
