@@ -26,6 +26,10 @@ Server **ek hi instance** par chalna chahiye, kyunki rooms usi ki memory mein re
 6. Upar dono teams ka score (kills) dikhta hai. Jis team ke saare player out ho jaayein woh haar jaati hai; time khatam hone par zyada kills wali team jeetti hai. Apni team ko goli nahi lagti.
 7. Har player ko ek match mein **1 grenade** aur **1 smoke** milta hai. Dono wahan girte hain jahan crosshair hai. Smoke ke peeche khada player 12 second tak nishane par nahi aata.
 
+**Full screen:** Android par pehle tap par apne aap ho jaata hai. iPhone par Safari mein Share > Add to Home Screen karo aur game us icon se kholo.
+
+**Symbols:** neeche baayein gun (tap karo to agli gun), uske upar grenade aur smoke. Daayein scope, reload aur fire. Upar dono teams ka score; har gola ek player hai, khaali gola matlab out.
+
 ## Files
 
 | File | Kaam |

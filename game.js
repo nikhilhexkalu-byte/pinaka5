@@ -438,16 +438,16 @@ function results() { // drawn again if a late report changes the table
   line($('stats'), [...order.flatMap(t => [[TEAM[t].name + ' team', `${R.score[t]} kill`, TEAM[t].css], ...R.table.filter(p => p.tm === t).sort((a, b) => b.kills - a.kills || b.dealt - a.dealt).map(p => [p.name + (p.me ? ' (aap)' : p.left ? ' (chala gaya)' : ''), `${p.kills} kill, ${Math.round(p.dealt)} damage`])]), ...mine()]); $('again').textContent = 'Room mein wapas'; $('home').textContent = 'Room chhodo';
 }
 function drawBoard() {
-  if (room()) for (const [id, t] of [['scoreB', 'b'], ['scoreR', 'r']]) { $(id).querySelector('b').textContent = R.score[t]; $(id).classList.toggle('us', R.team === t); }
-  $('board').replaceChildren(...foes.map(f => { const d = document.createElement('div'); d.className = 'foe' + (f.hp <= 0 ? ' out' : ''); d.style.setProperty('--c', f.css); d.textContent = f.name;
+  if (room()) for (const [id, t] of [['scoreB', 'b'], ['scoreR', 'r']]) { const l = R.table.filter(p => p.tm === t && !p.left); $(id).querySelector('b').textContent = R.score[t]; $(id).setAttribute('aria-label', `${TEAM[t].name} team ${R.score[t]}`); $(id).querySelector('span').replaceChildren(...l.map(p => { const i = document.createElement('i'); i.classList.toggle('off', !p.hp); return i; })); $(id).classList.toggle('us', R.team === t); }
+  $('board').replaceChildren(...(room() || set.mode === 'practice' ? [] : foes).map(f => { const d = document.createElement('div'); d.className = 'foe' + (f.hp <= 0 ? ' out' : ''); d.style.setProperty('--c', f.css); d.setAttribute('aria-label', f.name);
     const i = document.createElement('i'), b = document.createElement('b'); b.style.width = Math.max(0, f.hp) + '%'; i.append(b); d.append(i); return d; }));
 }
 function drawGuns() {
-  $('guns').replaceChildren(...GUNS.map((g, i) => { const b = document.createElement('button'); b.id = 'gun-' + (i + 1); if (icons[i]) { const m = new Image(); m.src = icons[i]; m.alt = ''; m.draggable = false; b.append(m); } b.append(g.name); b.setAttribute('aria-pressed', i === gun); b.onclick = () => pick(i); return b; })); drawAmmo();
+  const b = document.createElement('button'); b.id = 'gunBtn'; b.setAttribute('aria-label', GUNS[gun].name + ', badlo'); // one button: a tap takes the next gun
+  if (icons[gun]) { const m = new Image(); m.src = icons[gun]; m.alt = ''; m.draggable = false; b.append(m); } else b.append(GUNS[gun].name); b.onclick = () => pick((gun + 1) % GUNS.length); $('guns').replaceChildren(b); drawAmmo();
 }
 function drawAmmo() {
-  const s = document.createElement('small'); s.textContent = reloadUntil ? '' : ' / ' + GUNS[gun].mag;
-  $('ammo').replaceChildren(reloadUntil ? 'Reload' : String(ammo[gun]), s); $('ammo').classList.toggle('low', !reloadUntil && ammo[gun] <= GUNS[gun].mag * .2);
+  $('ammo').textContent = reloadUntil ? '\u00b7\u00b7\u00b7' : ammo[gun]; $('ammo').classList.toggle('low', !reloadUntil && ammo[gun] <= GUNS[gun].mag * .2);
 }
 function feed(t) { const d = document.createElement('div'); d.textContent = t; $('feed').append(d); while ($('feed').children.length > 4) $('feed').firstChild.remove(); setTimeout(() => d.remove(), 3200); }
 function setScope(v) { scoped = v; zoom = v ? GUNS[gun].zoom : 1; $('scope').setAttribute('aria-pressed', v); if (source === 'demo') person = null; }
@@ -515,7 +515,7 @@ function where(n) { // the spot on the ground, on the screen now; m = px per met
   const F = lens(), a = ownAz(n); if (a != null) { const A = Sense.axes(picTime()), e = -Math.atan(1.4 / n.d), r = A && Sense.proj([Math.sin(a) * Math.cos(e), Math.cos(a) * Math.cos(e), Math.sin(e)], F, A); return r ? { x: r[0] + W / 2, y: r[1] + H / 2, m: F / n.d } : null; }
   if (n.own) return { x: W / 2, y: H / 2 + F / n.d * .9, m: F / n.d }; return n.seen && performance.now() - n.seen.t < 900 ? n.seen : null;
 }
-function drawNades() { for (const [id, k] of [['frag', 'g'], ['smoke', 's']]) $(id).disabled = !nades[k]; }
+function drawNades() { for (const [id, k] of [['frag', 'g'], ['smoke', 's']]) $(id).disabled = $(id).hidden = !nades[k]; }
 function toss(type) {
   const t = performance.now(); if (!playing || dead || !nades[type] || (room() && t < R.free)) return; nades[type] = 0; drawNades();
   const p = person && t - person.at < 900 && Math.abs(person.ms[0] - W / 2) < Math.max(70, person.t * 1.6) ? person : null, n = { type, t, bang: t + FUSE[type], own: true, who: Net.me, from: [W * .3, H + 30], az: null, sh: false, rot: rnd(0, 6) };
@@ -626,7 +626,7 @@ function drawFx(t) {
   if (banner) { const q = (t - banner.t) / (banner.long ? 3200 : 1500); if (q >= 1) banner = null; else { const s = still ? 1 : 1 + Math.max(0, 1 - q * 9) * 1.2; cx.globalAlpha = Math.min(1, (1 - q) * 3); cx.textAlign = 'center'; cx.font = `800 ${Math.min(64, W * .15, W * 2.1 / banner.txt.length) * s}px "Saira Condensed","Arial Narrow",sans-serif`; cx.lineWidth = 9; cx.strokeStyle = 'rgba(25,10,30,.9)'; cx.fillStyle = banner.c; cx.strokeText(banner.txt, W / 2, H * .27); cx.fillText(banner.txt, W / 2, H * .27); } }
   cx.globalAlpha = 1;
   if (room() && t < R.free && $('vs').hidden) { cx.textAlign = 'center'; cx.lineJoin = 'round'; cx.lineWidth = 9; cx.strokeStyle = 'rgba(25,10,30,.9)'; cx.fillStyle = '#fff'; for (const [s, px, y] of [['Chhup jao!', 46, H * .24], [String(Math.ceil((R.free - t) / 1000)), 96, H * .24 + 92]]) { cx.font = `800 ${px}px "Saira Condensed","Arial Narrow",sans-serif`; cx.strokeText(s, W / 2, y); cx.fillText(s, W / 2, y); } }
-  const who = p && (room() ? mate(p.who)?.name || 'Kaun hai? Nishana tikao' : set.mode === 'practice' ? 'Player mila' : p.color ? colorOf(p.color).name : 'Color saaf nahi'), txt = dead ? 'Aap out ho. Baaki match dekho.' : p ? who + (us ? ' · apni team' : part ? ' · ' + PART[part].name : '') : 'Target dhoondho';
+  const txt = dead ? 'Aap out ho. Baaki match dekho.' : !p ? '' : us ? 'Apni team' : room() ? mate(p.who) ? '' : 'Kaun hai? Nishana tikao' : set.mode === 'color' && !p.color ? 'Color saaf nahi' : ''; // only what the picture does not show
   if ($('lock').textContent !== txt) $('lock').textContent = txt;
 }
 
@@ -706,6 +706,12 @@ document.addEventListener('touchend', e => {
   const t = performance.now(), fast = t - tapAt < 400, c = e.changedTouches[0]; tapAt = t; if (!fast || !e.cancelable || e.target.closest?.('input')) return;
   e.preventDefault(); const b = e.target.closest?.('button'); if (b && b.id !== 'fire' && !b.disabled && Math.hypot(c.clientX - downAt[0], c.clientY - downAt[1]) < 12) b.click();
 }, { passive: false });
+/* Full screen: the first tap in a room or match turns it on. iPhone has no full screen for web pages, there the Home Screen icon does it. */
+const root = document.documentElement, goFull = root.requestFullscreen || root.webkitRequestFullscreen, isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement), alone = navigator.standalone === true || matchMedia('(display-mode:standalone)').matches;
+let wantFull = true, wasFull = false; const full = () => { try { goFull.call(root, { navigationUI: 'hide' })?.catch?.(() => {}); } catch {} }, drawFull = () => $('full').hidden = !goFull || alone || isFull();
+if (goFull && !alone) document.addEventListener('click', e => { if (wantFull && viewing() && !isFull() && !e.target.closest?.('#quit,#leave,#invite')) full(); });
+for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => { if (wasFull && !isFull()) wantFull = false; wasFull = isFull(); drawFull(); }); // left it on purpose: do not force it again
+$('full').onclick = e => { e.stopPropagation(); wantFull = true; full(); }; drawFull(); $('iosTip').hidden = alone || !!goFull || !/iPhone|iPod/.test(navigator.userAgent);
 let drag = null; const st = $('stage');
 st.addEventListener('pointerdown', e => { if (playing && source === 'demo') { drag = [e.clientX, e.clientY]; try { st.setPointerCapture(e.pointerId); } catch {} } });
 st.addEventListener('pointermove', e => { if (!drag) return; panX = clamp(panX + (e.clientX - drag[0]) / zoom, -800, 800); panY = clamp(panY + (e.clientY - drag[1]) / zoom, -130, 170); drag = [e.clientX, e.clientY]; });
@@ -722,6 +728,6 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && viewing()) { navigator.wakeLock?.request('screen').catch(() => {}); if (stream && stream.getVideoTracks()[0]?.readyState === 'ended') { stream = null; openCam().catch(e => console.warn(e)); } }
 });
 const hot = window.claude?.hot; hot?.snapshot?.(() => set); hot?.ready?.(d => { useSet(d); $('name').value = set.name; drawSet(); });
-const link = /^#([a-z0-9]{4})$/i.exec(location.hash); if (link) { set.mode = 'room'; const c = link[1].toUpperCase(); $('code').value = c; $('roomSet').classList.add('guest'); $('go').textContent = `Room ${c} mein judo`; drawSet(); } // came through a friend's link
+const link = /^#([a-z0-9]{4})$/i.exec(location.hash); if (link && navigator.standalone !== true) { set.mode = 'room'; const c = link[1].toUpperCase(); $('code').value = c; $('roomSet').classList.add('guest'); $('go').textContent = `Room ${c} mein judo`; drawSet(); } // came through a friend's link
 drawRooms(); if (room()) Net.start();
 }
