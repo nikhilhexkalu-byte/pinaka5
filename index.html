@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<title>Rang Strike AR</title>
+<meta name="claude:search" content="A phone camera shooting game for 2 to 6 friends, like laser tag in augmented reality. Players join one room from their own phones; the camera, the direction sensors of all phones and some geometry work out who is in the crosshair, and health drops on the phone of the player who was hit. It has a 3D pistol, rifle and sniper with reloads, a radar, solo practice and a drawn dusk range that works without a camera. First-person shooter, AR gun game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Saira:wght@400;600&family=Saira+Condensed:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--plum:#2c1a33;--plate:rgba(36,20,42,.78);--ink:#fff6ee;--soft:#dcc6cf;--hot:#e8323c;--line:rgba(255,246,238,.28);--disp:"Saira Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--plum);color:var(--ink);font:16px/1.45 Saira,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font:600 16px/1.1 Saira,system-ui,sans-serif;color:var(--ink);background:none;border:0;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+[hidden]{display:none!important}
+#stage,#stage>canvas,#cam{position:absolute;inset:0;width:100%;height:100%}
+#stage{overflow:hidden;touch-action:none}
+#cam{object-fit:cover}#mid,#gun,#fx{pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="demo"></canvas><video id="cam" playsinline muted autoplay hidden></video><canvas id="mid"></canvas><canvas id="gun"></canvas><canvas id="fx"></canvas></div>
+
+<style>
+.sheet{position:absolute;inset:0;overflow:auto;display:flex;padding:16px;background:linear-gradient(90deg,rgba(44,26,51,.35),rgba(44,26,51,0))}
+.panel{margin:auto auto 0 0;width:100%;max-width:440px;background:var(--plum);padding:20px;border-radius:14px}
+@media(min-width:800px){.panel{margin:auto auto auto 3vw}}
+h1,h2{font:800 clamp(32px,9.4vw,42px)/1.05 var(--disp);margin:0}
+.panel p{margin:6px 0 0;color:var(--soft)}
+.lab{display:block;margin:16px 0 6px;font-weight:600}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{padding:0 4px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--plum)}
+.sw{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+#shirt{grid-template-columns:repeat(4,1fr)}#shirt button{min-height:44px}
+.sw button{background:var(--plum);background:color-mix(in srgb,var(--c) 42%,var(--plum));border-radius:10px;border:3px solid transparent;padding:0;color:var(--ink);font:600 15px/1 var(--disp);min-height:48px}
+.sw button[aria-pressed=true]{background:var(--c);color:#1d1022;border-color:#fff}
+.sw button:disabled{opacity:.22}
+.go{display:block;width:100%;min-height:54px;border-radius:10px;background:var(--hot);font:800 24px/1 var(--disp);margin-top:18px}
+.alt{display:block;width:100%;border:1px solid var(--line);border-radius:10px;margin-top:10px}
+.panel .msg{color:#fff;background:#8c2436;border-radius:8px;padding:10px 12px;margin-top:12px}
+.panel .safe{font-size:14px;margin-top:14px}
+input{font:600 16px/1 Saira,system-ui,sans-serif;color:var(--ink);background:rgba(255,246,238,.08);border:1px solid var(--line);border-radius:10px;height:46px;padding:0 12px;width:100%;-webkit-user-select:text;user-select:text}
+input::placeholder{color:var(--soft);opacity:.8}
+.join{display:grid;grid-template-columns:1fr auto;gap:8px}.join button{border:1px solid var(--line);border-radius:10px;padding:0 20px}#code{text-transform:uppercase}
+.guest #make,.guest #roomsLab,.guest #rooms,.guest #roomsNone,.guest [for=code],.guest #code{display:none}.guest .join{grid-template-columns:1fr}.guest #go{min-height:54px;background:var(--hot);border:0;font:800 24px/1 var(--disp);margin-top:18px}
+#rooms{display:grid;gap:8px}#rooms button{display:flex;justify-content:space-between;align-items:center;gap:12px;background:rgba(255,246,238,.1);border-radius:10px;padding:0 14px;min-height:50px;text-align:left}#rooms span{color:var(--soft);font-weight:400}
+.tools{display:flex;align-items:center;gap:12px;margin-top:12px;--claude-color:var(--ink)}#sound{border:1px solid var(--line);border-radius:10px;padding:0 14px;font-size:15px}
+</style>
+<main class="sheet" id="start"><section class="panel">
+  <h1>Rang Strike AR</h1>
+  <p>Camera dost par rakho, crosshair milao, fire karo.</p>
+  <span class="lab">Mode</span>
+  <div class="seg"><button id="mPractice">Practice</button><button id="mColor">Color match</button><button id="mRoom">Room 2-6</button></div>
+  <p id="modeTip"></p>
+  <div id="colorSet" hidden>
+    <span class="lab">Aapka color</span><div class="sw" id="mine"></div>
+    <span class="lab">Samne wale players</span><div class="sw" id="foes"></div>
+  </div>
+  <p class="msg" id="msg" role="status" hidden></p>
+  <div id="soloSet"><button class="go" id="goCam">Camera se khelo</button><button class="alt" id="goDemo">Bina camera ke range try karo</button></div>
+  <div id="roomSet" hidden>
+    <label class="lab" for="name">Aapka naam</label><input id="name" maxlength="12" autocomplete="nickname" placeholder="Jaise Rahul">
+    <span class="lab">Aaj pehni hui t-shirt</span><div class="sw" id="shirt"></div>
+    <button class="go" id="make">Room banao</button>
+    <span class="lab" id="roomsLab">Khule rooms</span><div id="rooms"></div><p id="roomsNone"></p>
+    <label class="lab" for="code">Ya room ka code daalo</label><div class="join"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="4 akshar"><button id="go">Judo</button></div>
+  </div>
+  <p class="safe">Khuli jagah mein khelo, road aur seedhiyon se door. Sirf unhe target karo jo khel rahe hain, aur asli jaisi dikhne wali toy gun mat pakdo. Camera ki video isi phone par rehti hai. Room mein sirf naam, shirt ka color, phone ki disha, distance aur score jaata hai.</p>
+  <div class="tools"><button id="sound">Awaaz on</button><claude-share></claude-share></div>
+</section></main>
+
+<style>
+#lobby,#aim{background:none;pointer-events:none}#lobby .panel,#aim .panel{pointer-events:auto;margin-top:auto;background:rgba(44,26,51,.93);padding:16px 18px}
+#aim .panel{margin-bottom:0;padding:14px 18px;font-size:15px}#aim b{font-size:18px}#aim .two{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-top:12px}#aim .two button{margin:0;padding:0 16px}
+@media(max-height:520px){#lobby .panel,#aim .panel{margin:auto 0;max-width:44vw}}
+.head{display:flex;align-items:center;gap:12px}.head h2{font-size:30px}#roomCode{letter-spacing:.06em}.head button{margin-left:auto;border:1px solid var(--line);border-radius:10px;padding:0 14px}
+#people{list-style:none;margin:10px 0 0;padding:0}#people li{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}#people i{width:18px;height:18px;border-radius:5px;flex:none}#people span{margin-left:auto;color:var(--soft);font-size:14px;text-align:right}
+#mark.done{border-color:#7fdc8c;color:#b9f3c1}
+#lobby .go{margin-top:12px}
+</style>
+<div class="sheet" id="lobby" hidden><section class="panel">
+  <div class="head"><h2>Room <span id="roomCode"></span></h2><button id="invite" hidden>Link bhejo</button></div>
+  <p id="roomTip" role="status"></p>
+  <ul id="people"></ul>
+  <p>Camera mein: <b id="seen">koi nahi</b></p>
+  <button class="alt" id="mark">Disha set karo</button>
+  <button class="go" id="begin">Match shuru karo</button>
+  <button class="alt" id="leave">Room chhodo</button>
+</section></div>
+<div class="sheet" id="aim" hidden><section class="panel">
+  <b>Sab ek saath khade ho</b>
+  <p>Door ki ek hi cheez (ped, khamba, building) par sab apna crosshair rakho, phir button dabao.</p>
+  <div class="two"><button class="alt" id="skip">Baad mein</button><button class="go" id="set">Yahi disha hai</button></div>
+</section></div>
+
+<style>
+#hud{position:absolute;inset:0;pointer-events:none}
+#hud button{pointer-events:auto}
+.topbox{position:absolute;top:10px;left:10px;right:10px;display:grid;gap:8px}
+.bar{display:flex;gap:8px;align-items:flex-start}
+.bar>*{background:var(--plate);border-radius:10px}
+#clock{font:800 28px/44px var(--disp);padding:0 12px;font-variant-numeric:tabular-nums}
+#quit{padding:0 14px}
+#board{flex:1;display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 10px;min-height:44px;align-items:center}
+.foe{flex:1 1 54px;max-width:130px;font-size:13px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.foe i{display:block;height:7px;border-radius:4px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:3px}
+.foe i b{display:block;height:100%;background:var(--c)}
+.foe.out{opacity:.45;text-decoration:line-through}
+.under{display:flex;align-items:flex-start;gap:8px}#radar{width:96px;height:96px;flex:none}
+#feed{margin-left:auto;text-align:right;font-weight:600;font-size:15px}
+#feed div{background:var(--plate);border-radius:8px;padding:4px 10px;margin-bottom:4px;width:fit-content;margin-left:auto}
+#lock{position:absolute;left:50%;top:calc(50% + 62px);transform:translateX(-50%);background:var(--plate);border-radius:8px;padding:4px 12px;font-weight:600;font-size:15px;white-space:nowrap}
+#guns{position:absolute;left:10px;bottom:16px;display:grid;gap:6px}
+#guns button{background:var(--plate);border-radius:10px;padding:6px 10px 5px;width:100px;min-height:56px;font-size:14px;text-align:center}
+#guns img{display:block;width:80px;height:27px;object-fit:contain;margin:0 auto 3px;filter:brightness(0) invert(1);pointer-events:none}
+#guns button[aria-pressed=true]{background:var(--ink);color:var(--plum)}#guns button[aria-pressed=true] img{filter:brightness(0)}
+.low-mid{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:grid;gap:8px;justify-items:center}
+#ammo{background:var(--plate);border-radius:10px;padding:4px 14px;font:800 34px/1.1 var(--disp);text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+#ammo.low{background:var(--hot)}#ammo.low small{color:#fff}#ammo small{font-size:18px;color:var(--soft)}
+#life{width:min(150px,38vw);height:26px;border-radius:7px;background:var(--plate);position:relative;overflow:hidden;border:2px solid rgba(255,246,238,.75)}
+#lifeBar{display:block;height:100%;width:100%;background:#fff}#life.low #lifeBar{background:var(--hot)}
+#lifeNum{position:absolute;inset:0;text-align:center;font:800 18px/22px var(--disp);color:var(--plum)}#life.low #lifeNum{color:#fff}
+#hud #fire{position:absolute;right:16px;bottom:22px;width:96px;height:96px;border-radius:50%;background:var(--hot);border:4px solid #fff;font:800 24px/1 var(--disp);touch-action:none}
+#fire:active{transform:scale(.93)}
+.side{position:absolute;right:22px;bottom:134px;display:grid;gap:8px}
+.side button{background:var(--plate);width:76px;height:64px;border-radius:14px;font-size:14px;padding:0}
+.side button[aria-pressed=true]{background:var(--ink);color:var(--plum)}
+#hud.dead #fire,#hud.dead .side,#hud.dead #guns,#hud.dead #ammo{display:none}
+#load{position:absolute;inset:auto 16px 45%;margin:auto;max-width:360px;background:var(--plum);padding:16px;border-radius:12px}
+#load i{display:block;height:8px;background:rgba(255,255,255,.2);border-radius:4px;margin-top:8px;overflow:hidden}#load b{display:block;height:100%;width:0;background:var(--ink)}
+dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:16px 0 0;font-size:17px}dd{margin:0;font-weight:600;text-align:right}
+</style>
+<div id="hud" hidden>
+  <div class="topbox"><div class="bar"><div id="clock">3:00</div><div id="board"></div><button id="quit">Band karo</button></div>
+  <div class="under"><canvas id="radar" width="192" height="192" hidden></canvas><div id="feed" aria-live="polite"></div></div></div>
+  <div id="lock">Target dhoondho</div>
+  <div id="guns"></div><div class="low-mid"><div id="life" hidden><b id="lifeBar"></b><span id="lifeNum">100</span></div><div id="ammo"></div></div>
+  <div class="side"><button id="scope">Scope</button><button id="reload">Reload</button></div>
+  <button id="fire">FIRE</button>
+</div>
+<div id="load" hidden><span id="loadText" role="status">Player detection load ho raha hai</span><i><b id="loadBar"></b></i></div>
+<div class="sheet" id="end" hidden><section class="panel"><h2 id="endTitle">Match khatam</h2><dl id="stats"></dl><button class="go" id="again">Phir se khelo</button><button class="alt" id="home">Settings</button></section></div>
+<script src="sound.js"></script>
+<script src="fusion.js"></script>
+<script src="sense.js"></script>
+<script src="net.js"></script>
+<script src="guns.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

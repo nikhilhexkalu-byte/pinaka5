@@ -1,0 +1,52 @@
+'use strict';
+/* Every sound is made here in code; there are no audio files. */
+const Snd = (() => {
+  let ac, out, on = true; const B = {}, TAU = 6.2832;
+  const peak = d => { let p = 0; for (let i = 0; i < d.length; i++) p = Math.max(p, Math.abs(d[i])); return p || 1; };
+  // Each layer is brought to the same level first, so the mix weights below mean what they say.
+  const mix = (len, layers, drive = 1, echo = []) => {
+    const sr = ac.sampleRate, n = Math.ceil(len * sr), b = ac.createBuffer(1, n, sr), d = b.getChannelData(0), l = new Float32Array(n);
+    for (const [w, fn] of layers) { const f = fn(sr); for (let i = 0; i < n; i++) l[i] = f(i / sr); const p = w / peak(l); for (let i = 0; i < n; i++) d[i] += l[i] * p; }
+    if (drive !== 1) for (let i = 0; i < n; i++) d[i] = Math.tanh(d[i] * drive);
+    for (const [at, g] of echo) { const k = Math.floor(at * sr); let s = 0; const dry = d.slice(); for (let i = k; i < n; i++) { s += .16 * (dry[i - k] - s); d[i] += s * g * 1.8; } }
+    const p = .95 / peak(d), f = Math.floor(sr * .03); for (let i = 0; i < n; i++) d[i] *= p * (i > n - f ? (n - i) / f : 1);
+    return b;
+  };
+  const crack = dec => () => { let q = 0; return t => { const n = Math.random() * 2 - 1, v = n - q; q = n; return v * Math.exp(-t * dec); }; };
+  const blast = (f0, f1, fall, dec) => sr => { let a = 0, b = 0; return t => { const k = 1 - Math.exp(-TAU * (f1 + (f0 - f1) * Math.exp(-t * fall)) / sr); a += k * (Math.random() * 2 - 1 - a); b += k * (a - b); return b * Math.min(1, t * 1500) * Math.exp(-t * dec); }; };
+  const thump = (f0, f1, fall, dec) => sr => { let p = 0; return t => { p += TAU * (f1 + (f0 - f1) * Math.exp(-t * fall)) / sr; return Math.sin(p) * Math.exp(-t * dec); }; };
+  const rumble = (f, dec) => sr => { let a = 0, b = 0; const k = 1 - Math.exp(-TAU * f / sr); return t => { a += k * (Math.random() * 2 - 1 - a); b += k * (a - b); return b * Math.min(1, t * 30) * Math.exp(-t * dec); }; };
+  const ring = (fs, dec, at = 0) => () => t => t < at ? 0 : fs.reduce((s, f, i) => s + Math.sin(TAU * f * (t - at) + i) / (i + 1), 0) * Math.exp(-(t - at) * dec);
+  const tick = (dec, at = 0) => () => { let q = 0; return t => { const n = Math.random() * 2 - 1, v = n - q * .7; q = n; return t < at ? 0 : v * Math.exp(-(t - at) * dec); }; };
+  const scrape = (at, len, f) => sr => { let a = 0; const k = 1 - Math.exp(-TAU * f / sr); return t => { const n = Math.random() * 2 - 1; a += k * (n - a); return t < at || t > at + len ? 0 : (n - a) * Math.sin((t - at) / len * 3.1416) * (.6 + .4 * Math.sin(t * 900)); }; };
+  function build() {
+    B.shot0 = mix(.9, [[.55, crack(200)], [1, blast(6200, 700, 22, 24)], [.8, thump(260, 70, 30, 24)], [.28, rumble(900, 7)]], 2.4, [[.11, .22], [.25, .12]]);
+    B.shot1 = mix(1, [[.6, crack(230)], [1, blast(7000, 600, 26, 26)], [.95, thump(210, 55, 26, 20)], [.34, rumble(760, 6.5)]], 3, [[.1, .24], [.22, .15], [.38, .08]]);
+    B.shot2 = mix(2.4, [[.7, crack(120)], [1.1, blast(8500, 420, 11, 9)], [1.25, thump(180, 34, 13, 7)], [.6, rumble(520, 2.4)]], 3.6, [[.14, .34], [.33, .24], [.6, .16], [.95, .09]]);
+    B.magOut = mix(.28, [[.8, tick(260)], [.6, ring([1450, 2300, 3900], 70)], [.5, scrape(.03, .16, 2400)]]);
+    B.magIn = mix(.34, [[.9, thump(240, 90, 40, 38)], [.8, tick(180)], [.7, ring([980, 1730, 2900], 48)], [.8, tick(300, .055)], [.5, ring([2100, 3600], 80, .055)]], 1.6);
+    B.rackBack = mix(.24, [[.7, scrape(0, .12, 1800)], [.8, tick(240, .1)], [.6, ring([1250, 2500, 4100], 60, .1)]], 1.4);
+    B.rackFwd = mix(.36, [[1, tick(130)], [.9, ring([860, 1640, 2750, 4300], 34)], [.7, thump(300, 110, 40, 42)]], 1.9);
+    B.dry = mix(.08, [[.7, tick(420)], [.5, ring([2600, 4200], 120)]]);
+    B.shell = mix(.5, [[1, ring([5200, 7350, 9100], 26)], [.45, ring([5600, 7900], 34, .13)], [.25, ring([5900, 8200], 40, .22)]]);
+    B.hit = mix(.2, [[1, blast(2600, 300, 40, 34)], [.9, thump(300, 85, 34, 30)]], 2);
+    B.head = mix(.6, [[.8, blast(3600, 400, 40, 34)], [1, ring([2093, 3140, 4186], 13)], [.6, thump(320, 90, 34, 30)]], 1.4);
+    B.hurt = mix(.3, [[1, thump(190, 60, 26, 20)], [.8, blast(1500, 220, 30, 26)]], 2.2);
+    B.beep = mix(.12, [[1, ring([880, 1760], 26)]]); B.go = mix(.5, [[1, ring([660, 1320], 12)], [1, ring([1320, 2640], 9, .1)]], 1.3);
+    B.kill = mix(.75, [[1, ring([523, 1046], 10)], [1, ring([784, 1568], 9, .09)], [1.1, ring([1046, 2092], 7, .18)]], 1.2);
+  }
+  return {
+    start() {
+      if (!ac) try {
+        ac = new (window.AudioContext || window.webkitAudioContext)(); const c = ac.createDynamicsCompressor(); out = ac.createGain();
+        c.threshold.value = -12; c.ratio.value = 5; c.attack.value = .002; c.release.value = .12; out.connect(c).connect(ac.destination); build();
+      } catch (e) { console.warn('sound', e); }
+      ac?.resume?.().catch(() => {});
+    },
+    play(name, vol = 1, rate = 1, at = 0) {
+      if (!on || !out || !B[name]) return; const s = ac.createBufferSource(), g = ac.createGain();
+      s.buffer = B[name]; s.playbackRate.value = rate * (.97 + Math.random() * .06); g.gain.value = vol; s.connect(g).connect(out); s.start(ac.currentTime + at);
+    },
+    set on(v) { on = v; }, get on() { return on; }, buffers: B
+  };
+})();

@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: rang-strike
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci
+    startCommand: node server.js
+    healthCheckPath: /healthz
