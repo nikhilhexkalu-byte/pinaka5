@@ -1,7 +1,7 @@
 'use strict';
 /* Every sound is made here in code; there are no audio files. */
 const Snd = (() => {
-  let ac, out, on = true; const B = {}, TAU = 6.2832;
+  let ac, out, low, gain, on = true, files = null; const playing = new Set(); const B = {}, TAU = 6.2832;
   const peak = d => { let p = 0; for (let i = 0; i < d.length; i++) p = Math.max(p, Math.abs(d[i])); return p || 1; };
   // Each layer is brought to the same level first, so the mix weights below mean what they say.
   const mix = (len, layers, drive = 1, echo = []) => {
@@ -38,17 +38,24 @@ const Snd = (() => {
     B.beep = mix(.12, [[1, ring([880, 1760], 26)]]); B.go = mix(.5, [[1, ring([660, 1320], 12)], [1, ring([1320, 2640], 9, .1)]], 1.3);
     B.kill = mix(.75, [[1, ring([523, 1046], 10)], [1, ring([784, 1568], 9, .09)], [1.1, ring([1046, 2092], 7, .18)]], 1.2);
   }
+  // Real recordings (see CREDITS.md) replace the sounds made in code as soon as they have loaded.
+  const decode = () => { for (const n in files) { const b = files[n]; delete files[n]; new Promise((ok, no) => { const p = ac.decodeAudioData(b, ok, no); p?.then?.(ok, no); }).then(q => B[n] = q).catch(e => console.warn('sound', n, e)); } };
   return {
+    async load(base, v, names) { const got = {}; await Promise.all(names.map(async n => { try { const q = await fetch(base + n + '.mp3' + v); if (q.ok) got[n] = await q.arrayBuffer(); } catch {} })); files = { ...files, ...got }; if (ac) decode(); },
+    // A blast close by: the ears ring and everything else sounds dull for a moment. k: 0 to 1
+    daze(k) { if (!on || !ac || k < .05) return; const t = ac.currentTime, f = low.frequency; f.cancelScheduledValues(t); f.setValueAtTime(20000, t); f.setValueAtTime(20000, t + .16); f.exponentialRampToValueAtTime(380 + 1500 * (1 - k), t + .34); f.setValueAtTime(380 + 1500 * (1 - k), t + .5 + k * 1.2); f.exponentialRampToValueAtTime(20000, t + 1.6 + k * 2.6);
+      for (const [hz, v] of [[3650, .05], [5480, .028], [7310, .014]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = hz * (.98 + Math.random() * .04); g.gain.setValueAtTime(0, t + .12); g.gain.linearRampToValueAtTime(v * k, t + .3); g.gain.exponentialRampToValueAtTime(.0001, t + 1.4 + k * 3); o.connect(g).connect(gain); o.start(t + .12); o.stop(t + 1.5 + k * 3); } },
+    hush() { for (const q of playing) { try { q.g.gain.setTargetAtTime(0, ac.currentTime, .12); q.s.stop(ac.currentTime + .6); } catch {} } playing.clear(); }, // stop long sounds
     start() {
       if (!ac) try {
         ac = new (window.AudioContext || window.webkitAudioContext)(); const c = ac.createDynamicsCompressor(); out = ac.createGain();
-        c.threshold.value = -12; c.ratio.value = 5; c.attack.value = .002; c.release.value = .12; out.connect(c).connect(ac.destination); build();
+        c.threshold.value = -12; c.ratio.value = 5; c.attack.value = .002; c.release.value = .12; low = ac.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 20000; out.connect(low).connect(c).connect(ac.destination); gain = c; build(); if (files) decode();
       } catch (e) { console.warn('sound', e); }
       ac?.resume?.().catch(() => {});
     },
     play(name, vol = 1, rate = 1, at = 0) {
       if (!on || !out || !B[name]) return; const s = ac.createBufferSource(), g = ac.createGain();
-      s.buffer = B[name]; s.playbackRate.value = rate * (.97 + Math.random() * .06); g.gain.value = vol; s.connect(g).connect(out); s.start(ac.currentTime + at);
+      s.buffer = B[name]; s.playbackRate.value = rate * (.97 + Math.random() * .06); g.gain.value = vol; s.connect(g).connect(out); s.start(ac.currentTime + at); if (s.buffer.duration > 3) { const q = { s, g }; playing.add(q); s.onended = () => playing.delete(q); }
     },
     set on(v) { on = v; }, get on() { return on; }, buffers: B
   };

@@ -6,18 +6,19 @@ const PORT = process.env.PORT || 10000, MAX_PLAYERS = 6, MAX_ROOMS = 300, GRACE 
 const LET = 'abcdefghjkmnpqrstuvwxyz23456789';
 
 /* ---------- the game files ---------- */
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json' };
-const FILES = new Map(['index.html', 'game.js', 'guns.js', 'sound.js', 'fusion.js', 'sense.js', 'net.js', 'model.json'].map(f => {
-  const raw = fs.readFileSync(path.join(__dirname, f)); return ['/' + f, { raw, gz: zlib.gzipSync(raw), type: TYPES[f.split('.').pop()], tag: '"' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 16) + '"', keep: f === 'model.json' ? 604800 : 0 }]; }));
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json', bin: 'application/octet-stream', webp: 'image/webp', jpg: 'image/jpeg', mp3: 'audio/mpeg', md: 'text/plain; charset=utf-8' };
+const ART = fs.readdirSync(path.join(__dirname, 'assets')).filter(f => /^[a-z0-9_]+\.(json|bin|webp|jpg|mp3)$/.test(f)).map(f => 'assets/' + f); // models, pictures and sounds; the page asks for them with ?v=, so phones may keep them
+const FILES = new Map(['index.html', 'game.js', 'guns.js', 'nades.js', 'sound.js', 'fusion.js', 'sense.js', 'net.js', 'model.json', 'CREDITS.md', ...ART].map(f => {
+  const raw = fs.readFileSync(path.join(__dirname, f)); return ['/' + f, { raw, gz: /\.(html|js|json|bin|md)$/.test(f) ? zlib.gzipSync(raw) : null, type: TYPES[f.split('.').pop()], tag: '"' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 16) + '"', keep: f === 'model.json' ? 604800 : f.startsWith('assets/') ? 31536000 : 0 }]; }));
 const HEAD = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws: wss:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'Permissions-Policy': 'camera=(self), accelerometer=(self), gyroscope=(self), magnetometer=(self), microphone=(), geolocation=()', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Strict-Transport-Security': 'max-age=31536000' };
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0]; if (url === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
-  const f = FILES.get(url === '/' ? '/index.html' : url); if (!f || (req.method !== 'GET' && req.method !== 'HEAD')) { res.writeHead(f ? 405 : 404, { 'Content-Type': 'text/plain' }); return res.end('not found'); }
-  const h = { ...HEAD, 'Content-Type': f.type, ETag: f.tag, Vary: 'Accept-Encoding', 'Cache-Control': f.keep ? `public, max-age=${f.keep}` : 'no-cache' };
+  const f = FILES.get(url === '/' ? '/index.html' : url === '/credits' ? '/CREDITS.md' : url); if (!f || (req.method !== 'GET' && req.method !== 'HEAD')) { res.writeHead(f ? 405 : 404, { 'Content-Type': 'text/plain' }); return res.end('not found'); }
+  const h = { ...HEAD, 'Content-Type': f.type, ETag: f.tag, Vary: 'Accept-Encoding', 'Cache-Control': f.keep ? `public, max-age=${f.keep}${f.keep > 1e7 ? ', immutable' : ''}` : 'no-cache' };
   if (req.headers['if-none-match'] === f.tag) { res.writeHead(304, h); return res.end(); }
-  const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || ''), body = gz ? f.gz : f.raw; if (gz) h['Content-Encoding'] = 'gzip'; h['Content-Length'] = body.length; res.writeHead(200, h); res.end(req.method === 'HEAD' ? undefined : body);
+  const gz = f.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || ''), body = gz ? f.gz : f.raw; if (gz) h['Content-Encoding'] = 'gzip'; h['Content-Length'] = body.length; res.writeHead(200, h); res.end(req.method === 'HEAD' ? undefined : body);
 });
 
 /* ---------- rooms ---------- */

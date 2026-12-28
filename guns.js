@@ -1,5 +1,6 @@
 'use strict';
-/* First-person guns in three.js r149. Original designs, no real product copied.
+/* First-person guns in three.js r149. The guns drawn in code below are only a stand-in until the scanned and hand-made
+   models in assets/ have loaded (see CREDITS.md); then load() swaps them in, together with real arms.
    Axes: forward = -z, up = +y, right = +x, metres. Side profiles are lists of [forward, up]. Bore is at y = 0. */
 function makeGuns(canvas, still) {
   const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a);
@@ -215,7 +216,98 @@ function makeGuns(canvas, still) {
     return { slide, mag, lh, rh, muzzle: [0, 0, -.69], port: [.02, .012, -.01], hip: [.05, -.128, -.44], ads: [0, -sy, -.34], onMag: [.012, -.045, .14], axis: [0, -1, 0], len: [-.375, .675, -.155, .1] };
   };
 
-  const guns = [pistol, rifle, sniper].map(f => { const g = new T.Group(), d = f(g); fuse(g); g.visible = false; scene.add(g); return { g, ...d }; });
+  let guns = [pistol, rifle, sniper].map(f => { const g = new T.Group(), d = f(g); fuse(g); g.visible = false; scene.add(g); return { g, ...d }; });
+
+  /* ---------- real models: loaded in the background, then swapped in ---------- */
+  const PALM = V(.006, -.021, -.066); // middle of the palm, seen from the wrist
+  let real = null; // { arms, frag, can, tex } once everything is here
+  const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error(src)); i.src = src; });
+  const shrink = (i, max) => { if (Math.max(i.width, i.height) <= max) return i; const k = max / Math.max(i.width, i.height), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); return c; };
+  async function load(base, v) {
+    const small = (navigator.deviceMemory || 8) <= 3, get = n => fetch(base + n + v).then(q => { if (!q.ok) throw Error(n); return q; });
+    const [head, data] = await Promise.all([get('models.json').then(q => q.json()), get('models.bin').then(q => q.arrayBuffer())]);
+    const map = async (n, srgb) => { const t = new T.Texture(shrink(await picture(base + n + v), small ? 1024 : 2048)); t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; if (srgb) t.encoding = T.sRGBEncoding; t.needsUpdate = true; return t; };
+    const mats = {}; await Promise.all([['akm', 1.15], ['snp', 1.1], ['acc', 1], ['pst', 1.15], ['mk2', 1.1], ['can', 1], ['arm', .8]].map(async ([n, env]) => {
+      const [map1, nor, orm] = await Promise.all([map(n + '_c.webp', true), map(n + '_n.jpg'), n === 'arm' ? null : map(n + '_o.webp')]);
+      mats[n] = new T.MeshStandardMaterial({ map: map1, normalMap: nor, roughness: orm ? 1 : .82, metalness: orm ? 1 : 0, ...(orm ? { roughnessMap: orm, metalnessMap: orm, aoMap: orm } : {}), envMapIntensity: env });
+    }));
+    mats.arm.color.setRGB(.74, .72, .72); mats.glass = new T.MeshStandardMaterial({ color: col('#1b2a44'), roughness: .03, metalness: .95, envMapIntensity: 2.2 });
+    const geo = n => { // stored as 16 bit steps around a centre
+      const d = head[n], g = new T.BufferGeometry(), q = new Int16Array(data, d.p, d.n * 3), p = new Float32Array(d.n * 3); for (let i = 0; i < p.length; i++) p[i] = q[i] / 32767 * d.s + d.c[i % 3];
+      const u = new T.BufferAttribute(new Uint16Array(data, d.uv, d.n * 2), 2, true); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(new Int8Array(data, d.nn, d.n * 4), 4, true)); g.setAttribute('uv', u); g.setAttribute('uv2', u); g.setIndex(new T.BufferAttribute(new Uint16Array(data, d.ix, d.i), 1)); return g; };
+    const part = (g, n, at) => { const o = new T.Mesh(geo(n), mats[head[n].mat]); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; if (at) { o.geometry.translate(-at[0], -at[1], -at[2]); const s = sub(g); s.position.set(...at); s.add(o); return s; } g.add(o); return o; };
+    const box = (g, n, at) => { const s = sub(g); part(s, n, at); return s; };
+
+    /* the arms: joints as measured on the model, hand at the origin, fingers to -z, back of the hand up, thumb to -x */
+    const A = head.arm, J = A.bones.map(b => V(...(b === 'Forearm' ? [0, 0, 0] : A.joints[b]))), REST = V(...A.joints.Forearm).normalize(), up1 = i => i < 2 ? (i ? 0 : -1) : (i - 2) % 3 ? i - 1 : 0;
+    const armGeo = geo('arm'); armGeo.setAttribute('skinIndex', new T.BufferAttribute(new Uint8Array(data, A.si, A.n * 4), 4)); armGeo.setAttribute('skinWeight', new T.BufferAttribute(new Uint8Array(data, A.sw, A.n * 4), 4, true));
+    const thumb = J[3].clone().sub(J[2]).normalize(), bend = thumb.clone().cross(V(.75, -.45, -.35)).normalize(), tq = new T.Quaternion(), tv = V(0, 0, 0), te = new T.Euler();
+    const makeArm = left => {
+      const top = new T.Group(), root = new T.Group(), mesh = new T.SkinnedMesh(armGeo, mats.arm), bones = A.bones.map((n, i) => { const b = new T.Bone(); b.position.copy(J[i]); return b; });
+      bones.forEach((b, i) => { const u = up1(i); if (u < 0) mesh.add(b); else { b.position.sub(J[u]); bones[u].add(b); } }); mesh.bind(new T.Skeleton(bones, J.map(j => new T.Matrix4().makeTranslation(-j.x, -j.y, -j.z))), new T.Matrix4());
+      mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; root.add(mesh); top.add(root); if (left) top.scale.x = -1; top.visible = false;
+      return { top, root, hand: bones[0], set(p, pull = 0) { // p: a pose, see below
+        root.quaternion.copy(p.q); root.position.copy(PALM).applyQuaternion(p.q).negate().add(p.at);
+        bones[1].quaternion.setFromUnitVectors(REST, tv.copy(p.e).sub(root.position).applyQuaternion(tq.copy(p.q).invert()).normalize());
+        for (let f = 0; f < 4; f++) for (let j = 0; j < 3; j++) { const b = bones[5 + f * 3 + j]; b.rotation.set(-(p.f[f * 3 + j] + (f ? 0 : pull * [.05, .3, .15][j])), j ? 0 : (1.35 - f) * p.f[12], 0); }
+        bones[2].quaternion.setFromEuler(te.set(p.f[13], p.f[14], p.f[15], 'YXZ')); bones[3].quaternion.setFromAxisAngle(bend, p.f[16]); bones[4].quaternion.setFromAxisAngle(bend, p.f[17]);
+      } };
+    };
+    /* A pose. at: where the middle of the palm is, r: pitch, yaw and roll of the hand, e: where the elbow is,
+       f: bends of index, middle, ring and little finger (three joints each), spread, then the thumb. Left hands are written as mirrored right hands. */
+    const pose = (at, r, e, f, left) => ({ at: V(left ? -at[0] : at[0], at[1], at[2]), q: new T.Quaternion().setFromEuler(new T.Euler(r[0], r[1], r[2], 'YXZ')), e: V(left ? -e[0] : e[0], e[1], e[2]), f });
+    const moved = (p, d, left) => ({ ...p, at: p.at.clone().add(V(left ? -d[0] : d[0], d[1], d[2])), e: p.e.clone().add(V(left ? -d[0] : d[0], d[1], d[2])) });
+    const mix = { at: V(0, 0, 0), q: new T.Quaternion(), e: V(0, 0, 0), f: Array(18).fill(0) };
+    const blend = (p, keys) => { // keys: [[progress, pose], ...]
+      if (p <= keys[0][0]) return keys[0][1]; for (let i = 1; i < keys.length; i++) if (p < keys[i][0]) { let u = (p - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]); u = u * u * (3 - 2 * u); const a = keys[i - 1][1], b = keys[i][1]; if (a === b) return a; mix.at.lerpVectors(a.at, b.at, u); mix.q.slerpQuaternions(a.q, b.q, u); mix.e.lerpVectors(a.e, b.e, u); for (let j = 0; j < 18; j++) mix.f[j] = a.f[j] + (b.f[j] - a.f[j]) * u; return mix; } return keys[keys.length - 1][1]; };
+    const F = { // finger shapes
+      grip: [.42, .62, .25, 1.12, 1.42, .75, 1.18, 1.45, .8, 1.22, 1.4, .8, .04, .1, -.15, -.35, .25, .3],
+      support: [.62, .85, .4, .7, .95, .5, .75, .95, .5, .8, .95, .5, .05, -.15, .35, .2, .15, .1],
+      mag: [.75, 1.0, .5, .85, 1.05, .55, .9, 1.05, .55, .95, 1.0, .5, .02, -.25, .1, .1, .3, .35],
+      hook: [.9, 1.25, .7, .95, 1.3, .7, 1.1, 1.35, .7, 1.2, 1.35, .7, .02, .05, -.1, -.2, .35, .4],
+      ball: [.66, .70, .42, .70, .70, .40, .80, .80, .42, 1.12, .98, .5, .10, -.2, .15, .15, .3, .25],
+      open: [.15, .25, .15, .12, .22, .12, .15, .25, .12, .2, .3, .15, .12, -.05, .25, .2, .05, .05] };
+
+    /* a small red dot sight on a side rail, for the rifle */
+    const optic = (g, y) => { const o = sub(g); o.position.y = y;
+      P(o, black, [[-.038, .041], [.032, .041], [.03, .051], [-.034, .051]], .032, 0, .002); pin(o, steel, .005, -.018, .046, .018, .008); pin(o, steel, .005, .014, .046, .018, .008);
+      S(o, black, [[-.021, .049], [.021, .049], [.0242, .054], [.0242, .087], [.0185, .0945], [-.0185, .0945], [-.0242, .087], [-.0242, .054]], -.03, .024, .002, [[[-.0172, .0545], [.0172, .0545], [.0188, .0572], [.0188, .0835], [.0146, .0885], [-.0146, .0885], [-.0188, .0835], [-.0188, .0572]]]);
+      add(o, new T.PlaneGeometry(.0376, .034), pane, 0, .0715, -.019); knob(o, steel, .006, .005, -.004, .0965); pin(o, steel, .006, -.004, .07, .0265, .006);
+      P(o, black, [[-.034, .043], [.028, .043], [.026, .0], [.012, -.018], [-.02, -.018], [-.032, .0]], .0045, -.0205, .001); pin(o, steel, .0042, -.012, -.006, -.0235, .004); pin(o, steel, .0042, .008, -.006, -.0235, .004); fuse(o); return o; };
+
+    const list = [];
+    { const g = new T.Group(); part(g, 'pst.body'); const slide = box(g, 'pst.slide'), mag = box(g, 'pst.mag'), trig = part(g, 'pst.trigger', [0, -.0215, -.031]), hammer = part(g, 'pst.hammer', [0, -.0125, .0475]);
+      list.push({ g, slide, mag, trig, hammer, muzzle: [0, 0, -.16], port: [.012, .012, -.03], hip: [.036, -.082, -.36], ads: [0, -.0178, -.345], len: [-.08, .16, -.12, .024] }); }
+    { const g = new T.Group(); part(g, 'akm.body'); const slide = box(g, 'akm.slide'), mag = sub(g); part(mag, 'akm.mag', [0, -.022, -.14]); const trig = part(g, 'akm.trigger', [0, -.034, .068]); optic(g, .0025);
+      list.push({ g, slide, mag, trig, muzzle: [0, 0, -.56], port: [.022, .022, -.05], hip: [.050, -.110, -.38], ads: [0, -.074, -.185], len: [-.43, .56, -.225, .055] }); }
+    { const g = new T.Group(); for (const n of ['body', 'wrap', 'scope', 'glass']) part(g, 'snp.' + n); const slide = box(g, 'snp.slide'), mag = box(g, 'snp.mag'), trig = part(g, 'snp.trigger', [0, -.045, .125]);
+      list.push({ g, slide, mag, trig, muzzle: [0, 0, -.77], port: [.012, .012, .03], hip: [.052, -.105, -.40], ads: [0, -.0348, -.2], len: [-.48, .76, -.165, .05] }); }
+    for (const G of list) { G.lh = sub(G.g); G.rh = sub(G.g); G.g.visible = false; scene.add(G.g); G.real = true; }
+
+    /* grenades: the frag as modelled; the smoke can wears the same fuse */
+    const nade = smoke => { const g = new T.Group(), o = { g }; if (smoke) { const pts = [[.0001, -.062], [.026, -.062], [.0285, -.0605], [.0295, -.058], [.0285, -.056], [.0285, .046], [.0295, .048], [.0285, .0505], [.024, .053], [.012, .055], [.0001, .055]].map(q => new T.Vector2(...q)), lathe = new T.LatheGeometry(pts, 40), at = lathe.attributes.uv, y = lathe.attributes.position; for (let i = 0; i < at.count; i++) at.setXY(i, at.getX(i), 1 - (y.getY(i) + .062) / .117); lathe.setAttribute('uv2', at); const m = new T.Mesh(lathe, mats.can); m.rotation.y = -.75; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); } else part(g, 'mk2.body');
+      const top = sub(g); if (smoke) top.position.y = .0125; part(top, 'mk2.top'); o.lever = part(top, 'mk2.lever', [.004, .064, 0]); o.pin = part(top, 'mk2.pin'); o.ring = part(top, 'mk2.ring'); return o; };
+    real = { list, pose, moved, blend, F, right: makeArm(false), left: makeArm(true), nade, mats, frag: nade(false), can: nade(true), geo, part }; { const g = new T.Group(), a = part(g, 'mk2.pin'), b = part(g, 'mk2.ring'); g.position.set(-.046, -.088, -.114); g.visible = false; real.pulled = g; real.left.hand.add(g); }
+    const throwing = new T.Group(); scene.add(throwing); real.throwing = throwing; throwing.visible = false; for (const n of [real.frag, real.can]) { n.g.visible = false; }
+    const tip = (a, b, c) => { const f = F.grip.slice(); f[0] = a; f[1] = b; f[2] = c; return f; }; // index finger on the trigger
+    const [P0, P1, P2] = list;
+    P0.R = pose([.021, -.060, .036], [-.10, .06, -1.45], [.10, -.30, .34], tip(.30, .55, .35));
+    P0.L = pose([-.034, -.060, -.004], [.05, .18, -1.45], [-.12, -.30, .28], F.support, true);
+    P0.mL = pose([-.012, -.128, .030], [.55, .75, 2.75], [-.17, -.36, .26], F.mag, true);
+    P1.R = pose([.021, -.079, .134], [-.30, .13, -1.44], [.13, -.29, .45], tip(.16, .50, .30));
+    P1.L = pose([-.006, -.050, -.205], [.22, .72, 2.85], [-.16, -.28, .14], F.support, true);
+    P1.mL = pose([-.026, -.125, -.075], [-.05, .35, -1.35], [-.18, -.36, .18], F.mag, true);
+    P1.cR = pose([.050, .000, -.072], [-.10, .35, -1.05], [.16, -.22, .24], F.hook);
+    P2.R = pose([.021, -.056, .196], [-.38, .16, -1.22], [.13, -.28, .52], tip(.22, .52, .30));
+    P2.L = pose([-.004, -.055, -.150], [.20, .72, 2.85], [-.17, -.29, .18], F.support, true);
+    P2.mL = pose([-.018, -.108, .030], [.10, .55, -2.2], [-.18, -.36, .30], F.mag, true);
+    P2.cR = pose([.058, -.034, .085], [-.12, .40, -1.05], [.17, -.25, .40], F.hook);
+    real.hold = { // hands with a grenade, in front of the eye
+      R: { low: pose([.10, -.46, -.38], [.20, .40, -1.2], [.20, -.80, -.04], F.ball), hold: pose([.066, -.082, -.385], [.10, .42, -1.42], [.17, -.38, -.05], F.ball), back: pose([.160, .045, -.28], [1.35, .15, -.75], [.25, -.24, .04], F.ball), front: pose([.030, .025, -.54], [.30, .12, -.35], [.15, -.23, -.22], F.open), down: pose([-.030, -.40, -.48], [-.6, .20, -.3], [.13, -.68, -.14], F.open) },
+      L: { low: pose([-.17, -.44, -.36], [.4, .6, -1.2], [-.24, -.76, -.04], F.hook, true), ring: pose([-.036, -.046, -.355], [.10, .95, -1.15], [-.20, -.34, -.07], F.hook, true), pull: pose([-.125, -.072, -.300], [.05, .70, -1.15], [-.26, -.35, .0], F.hook, true) } };
+    guns.forEach(G => scene.remove(G.g)); guns = list; last = -1;
+    for (const t of Object.values(mats)) for (const k of ['map', 'normalMap', 'roughnessMap']) if (t[k] && r.initTexture) r.initTexture(t[k]);
+  }
 
   /* ---------- flash, smoke, shells ---------- */
   const flashTex = [0, 1, 2].map(() => tex(256, 1, (g, n) => { // overlapping soft tongues of flame
@@ -228,6 +320,7 @@ function makeGuns(canvas, still) {
     const q = g.createRadialGradient(0, 0, 2, 0, 0, 74); q.addColorStop(0, 'rgba(255,250,225,1)'); q.addColorStop(.25, 'rgba(255,214,130,.75)'); q.addColorStop(.6, 'rgba(255,130,40,.22)'); q.addColorStop(1, 'rgba(255,80,10,0)'); g.fillStyle = q; g.fillRect(-n / 2, -n / 2, n, n);
   }, true));
   const spr = (map, add) => { const s = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, blending: add ? T.AdditiveBlending : T.NormalBlending })); s.visible = false; scene.add(s); return s; };
+  const boomLight = new T.PointLight(col('#ffa45a'), 0, 0, 1.2); scene.add(boomLight); // an explosion nearby lights up gun and hands
   const fire = spr(flashTex[0], true), blaze = new T.PointLight(col('#ffb25c'), 0, 1.6, 1.6); scene.add(blaze);
   const smokeTex = tex(128, 1, (g, n) => { for (let i = 0; i < 70; i++) { const a = rnd(0, 6.3), d = Math.sqrt(Math.random()) * 34, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, s = rnd(10, 28), q = g.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, 'rgba(235,232,228,.075)'); q.addColorStop(1, 'rgba(235,232,228,0)'); g.fillStyle = q; g.fillRect(x - s, y - s, s * 2, s * 2); } }, true);
   const smoke = [...Array(16)].map(() => { const s = spr(smokeTex); s.userData = { life: 0 }; return s; }); let smokeAt = 0;
@@ -249,7 +342,48 @@ function makeGuns(canvas, still) {
   const world = (G, p) => tmp.set(...p).applyMatrix4(G.g.matrixWorld);
   const KICK = [{ z: .9, rx: 5.6, y: .1, ry: .8, rz: 1.2, fl: .27 }, { z: .95, rx: 1.7, y: .06, ry: .7, rz: .9, fl: .36 }, { z: 2.9, rx: 5.2, y: .4, ry: .5, rz: 1.6, fl: .66 }];
 
+  const clamp1 = v => Math.max(0, Math.min(1, v));
+  // slide, bolt, magazine, trigger and both hands of a real gun
+  function handle(G, i, p, c, empty) {
+    const { right, left, blend, moved } = real, pull = clamp1(1.35 - shotAge / .11), f = FETCH[i]; let back = 0, lift = 0;
+    if (i === 0) { back = shotAge < .08 ? Math.sin(shotAge / .08 * Math.PI) * .031 : 0; if (empty && (p < 0 || p < .755)) back = .031; }
+    if (i === 1) { back = shotAge < .085 ? Math.sin(shotAge / .085 * Math.PI) * .082 : 0; if (p >= 0) back = key(p, [[.715, 0], [.768, .085], [.785, .085], [.80, 0]]); }
+    if (i === 2) { const k = p >= 0 ? key(p, [[.03, [0, 0]], [.08, [1, 0]], [.15, [1, 1]], [.74, [1, 1]], [.80, [1, 0]], [.85, [0, 0]]]) : c >= 0 ? key(c, [[.12, [0, 0]], [.28, [1, 0]], [.44, [1, 1]], [.52, [1, 1]], [.68, [1, 0]], [.80, [0, 0]]]) : [0, 0]; lift = k[0] * 1.12; back = k[1] * .088; }
+    G.slide.position.z = back; G.slide.rotation.z = lift; G.trig.rotation.x = -.28 * pull; if (G.hammer) G.hammer.rotation.x = -Math.min(1, back / .02) * .7;
+
+    // left hand: hold the gun, fetch a new magazine
+    let L = G.L; const well = [0, i === 0 ? -.125 : -.05, i === 0 ? .02 : -.03], far = [-.12, -.30, .06];
+    if (p >= 0) { const m = G.mL, k = [[0, G.L], [f[0] - .035, m], [f[0], m], [f[1], moved(m, well, true)], [f[2], moved(m, far, true)], [f[3], moved(m, far, true)], [f[4], moved(m, well, true)], [f[5], m], [f[6] - .02, m]];
+      k.push([f[6] + .13, G.L]); L = blend(p, k); }
+    const on = p >= f[0] - .002 && p < f[5]; if (on) G.mag.position.set(-L.at.x - (-G.mL.at.x), L.at.y - G.mL.at.y, L.at.z - G.mL.at.z); else G.mag.position.set(0, 0, 0);
+    G.mag.rotation.x = on && i === 1 ? key(p, [[f[0], 0], [f[1], .32], [f[2], .7], [f[3], .5], [f[4], .32], [f[5], 0]]) : 0; left.set(L);
+
+    // right hand: grip, and the bolt or charging handle
+    let R = G.R; const b = a => moved(G.cR, a);
+    if (i === 1 && p > .6) R = blend(p, [[.625, G.R], [.70, b([.012, 0, 0])], [.715, b([0, 0, 0])], [.768, b([0, 0, .085])], [.785, b([.004, 0, .085])], [.82, b([.045, -.02, .06])], [.93, G.R]]);
+    if (i === 2 && (p >= 0 || c >= 0)) { const kx = .036, ky = -.024, at = (l, z) => { const a = l * 1.12; return b([kx * Math.cos(a) - ky * Math.sin(a) - kx, kx * Math.sin(a) + ky * Math.cos(a) - ky, z * .088]); };
+      R = p >= 0 ? blend(p, [[0, G.R], [.03, at(0, 0)], [.08, at(1, 0)], [.15, at(1, 1)], [.23, G.R], [.67, G.R], [.735, at(1, 1)], [.80, at(1, 0)], [.85, at(0, 0)], [.94, G.R]]) : blend(c, [[0, G.R], [.12, at(0, 0)], [.28, at(1, 0)], [.44, at(1, 1)], [.52, at(1, 1)], [.68, at(1, 0)], [.80, at(0, 0)], [1, G.R]]); }
+    right.set(R, R === G.R ? pull : 0);
+  }
+  /* Throwing: the gun goes down, the hands come up with the grenade, the pin is pulled, the arm swings, and the gun returns.
+     The real grenade leaves the hand after WIND seconds; the world effects take over from there. */
+  const WIND = .52; let toss = null;
+  function throwHands(t) { // seconds since the button; returns how far the gun is down, 0 to 1
+    const H = real.hold, { right, left, blend, throwing } = real, on = t > .10 && t < .78, n = toss.type === 's' ? real.can : real.frag; throwing.visible = on;
+    if (on) {
+      for (const [q, w] of [[right, throwing], [left, throwing]]) if (q.top.parent !== w) w.add(q.top);
+      right.set(blend(t, [[.10, H.R.low], [.235, H.R.hold], [.33, H.R.hold], [.445, H.R.back], [.53, H.R.front], [.60, H.R.front], [.77, H.R.down]]));
+      left.set(blend(t, [[.10, H.L.low], [.225, H.L.ring], [.255, H.L.ring], [.335, H.L.pull], [.44, H.L.low]])); left.top.visible = t < .46;
+      if (n.g.parent !== right.hand) right.hand.add(n.g); real.frag.g.visible = n === real.frag && t < WIND; real.can.g.visible = n === real.can && t < WIND;
+      n.g.position.set(-.004, n === real.can ? -.050 : -.052, -.086); n.g.rotation.set(0, .25, Math.PI / 2); n.pin.visible = n.ring.visible = t < .262; real.pulled.visible = t >= .262 && t < .46;
+    }
+    return t < .12 ? (t / .12) ** 1.6 : t < .72 ? 1 : clamp1(1 - (t - .72) / .2) ** 2;
+  }
+
   const api = {
+    fx: null, load, WIND, get ready() { return !!real; }, get real() { return real; }, renderer: r, scene, cam, sun,
+    throwNade(type, t) { toss = { type, t }; }, dropNade() { toss = null; }, get busy() { return !!toss; },
+    boom(k, v) { boomLight.position.set(...v).multiplyScalar(1.2); boomLight.userData.k = Math.max(boomLight.userData.k || 0, k); }, // k: strength, v: direction as seen by the eye
     size(w, h) { W = w; H = h; tall = W < H; r.setPixelRatio(ratio); r.setSize(W, H, false); cam.aspect = W / H; cam.fov = tall ? 60 : 46; cam.updateProjectionMatrix(); },
     low() { ratio = Math.min(ratio, 1.2); sun.castShadow = false; api.size(W, H); }, // slower phones
     light(k) { wantExpo = .5 + k * .95; }, // brightness of the real scene, 0 to 1
@@ -260,7 +394,7 @@ function makeGuns(canvas, still) {
     eject(i) { const s = shells[shellAt++ % shells.length], G = guns[i], u = s.userData; world(G, G.port); s.position.copy(tmp); s.visible = true; u.life = 1; u.v.set(rnd(.35, .75), rnd(.75, 1.15), rnd(.05, .4)); u.w.set(rnd(-20, 20), rnd(-14, 14), rnd(-26, 26)); s.rotation.set(1.57, 0, rnd(-.4, .4)); s.scale.set(...[[1, .5, 1], [1, 1, 1], [1.45, 1.45, 1.45]][i]); },
     puff(i, n) { for (let j = 0; j < n; j++) { const s = smoke[smokeAt++ % smoke.length]; world(guns[i], guns[i].muzzle); s.position.copy(tmp).add(V(rnd(-.01, .01), rnd(-.01, .01), rnd(-.05, .02))); s.userData = { life: 1, k: rnd(.9, 1.5), v: V(rnd(-.06, .06), rnd(.07, .17), rnd(-.3, .05)), s: i === 2 ? .15 : .075 }; s.material.rotation = rnd(0, 6.3); } },
     draw(s) { // s: t, dt, gun, scoped, show, reload (0..1 or -1), empty, cycle (0..1 or -1)
-      canvas.style.visibility = s.show ? 'visible' : 'hidden'; const G = guns[s.gun], dt = s.dt; now += dt; shotAge += dt; flashAge += dt;
+      const G = guns[s.gun], dt = s.dt; now += dt; shotAge += dt; flashAge += dt;
       if (last !== s.gun) { last = s.gun; swap = 1; ads = 0; guns.forEach((q, i) => q.g.visible = i === s.gun); }
       swap = Math.max(0, swap - dt * 4); ads += ((s.scoped ? 1 : 0) - ads) * (1 - Math.exp(-dt * 16)); expo += (wantExpo - expo) * Math.min(1, dt * 3); r.toneMappingExposure = expo;
       for (let left = Math.min(dt, .1); left > 0; left -= 1 / 120) { const h = Math.min(left, 1 / 120); for (const n in spring) { const q = spring[n]; q[1] += (-420 * q[0] - 23 * q[1]) * h; q[0] += q[1] * h; } }
@@ -274,6 +408,10 @@ function makeGuns(canvas, still) {
       if (s.gun === 0) { if (p >= 0) back = s.empty ? (p < .74 ? .034 : 0) : key(p, [[.64, 0], [.72, .034], [.745, .034], [.76, 0]]); else if (s.empty) back = .034; }
       if (s.gun === 1 && p >= 0) back = key(p, [[.70, 0], [.765, .05], [.785, .05], [.80, 0]]);
       if (s.gun === 2) { const k = p >= 0 ? key(p, [[.03, [0, 0]], [.08, [1, 0]], [.15, [1, 1]], [.74, [1, 1]], [.80, [1, 0]], [.85, [0, 0]]]) : c >= 0 ? key(c, [[.12, [0, 0]], [.28, [1, 0]], [.44, [1, 1]], [.52, [1, 1]], [.68, [1, 0]], [.80, [0, 0]]]) : [0, 0]; lift = k[0] * 1.05; back = k[1] * .075; }
+      const tossed = toss && real ? (s.t - toss.t) / 1000 : -1; if (tossed > .95) toss = null; const away = toss && tossed >= 0 ? throwHands(tossed) : 0; G.g.visible = away < .98; if (away) { G.g.position.y -= away * .34; G.g.rotation.x -= away * .5; }
+      if (real) { real.throwing.visible = tossed >= 0 && real.throwing.visible; real.right.top.visible = real.left.top.visible = true; if (away < .98 || !real.throwing.visible) for (const q of [real.right, real.left]) if (q.top.parent !== G.g) G.g.add(q.top); if (tossed > .10 && tossed < .78) throwHands(tossed); }
+      const bk = boomLight.userData.k || 0; boomLight.intensity = bk * 15; boomLight.userData.k = bk > .004 ? bk * Math.exp(-dt * 9) : 0;
+      if (G.real) { if (!(tossed > .10 && tossed < .78)) handle(G, s.gun, p, c, s.empty); } else {
       if (G.stock) G.stock.visible = ads < .5; G.slide.position.z = back; G.slide.rotation.z = lift;
 
       // magazine and left hand
@@ -286,16 +424,19 @@ function makeGuns(canvas, still) {
       }
       if (s.gun === 2) { const k = p >= 0 ? key(p, [[0, off], [.03, O], [.08, [0, 1, 0]], [.15, [0, 1, 1]], [.22, off], [.68, off], [.735, [0, 1, 1]], [.80, [0, 1, 0]], [.85, O], [.93, off]]) : c >= 0 ? key(c, [[0, off], [.12, O], [.28, [0, 1, 0]], [.44, [0, 1, 1]], [.52, [0, 1, 1]], [.68, [0, 1, 0]], [.80, O], [1, off]]) : off, on = 1 + k[0]; if (on > 0) G.rh.position.set(.042 * on, .062 * on + Math.max(0, k[1]) * .036, .004 * on + Math.max(0, k[2]) * .07); }
 
+      }
       G.g.updateMatrixWorld(true); world(G, G.muzzle); fire.visible = flashAge < .055 && s.show; const z = KICK[s.gun].fl * (1.15 - flashAge * 9) * rnd(.85, 1.15); fire.position.copy(tmp); fire.scale.set(z, z, 1); blaze.position.copy(tmp).add(V(0, .03, .05)); blaze.intensity = fire.visible ? (s.gun === 2 ? 9 : 5) : 0;
       tmp.project(cam); tip = [(tmp.x + 1) / 2 * W, (1 - tmp.y) / 2 * H];
       for (const q of smoke) { const u = q.userData; if (u.life > 0) { u.life -= dt * 1.15; q.visible = u.life > 0; q.position.addScaledVector(u.v, dt); u.v.multiplyScalar(1 - dt * 1.4); const k = u.s * (1 + (1 - u.life) * 2.2) * u.k; q.scale.set(k, k, 1); q.material.opacity = Math.max(0, u.life) ** 1.4 * .6; } }
       for (const q of shells) { const u = q.userData; if (u.life > 0) { u.life -= dt * 1.1; q.visible = u.life > 0; u.v.y -= 4.6 * dt; q.position.addScaledVector(u.v, dt); q.rotation.x += u.w.x * dt; q.rotation.y += u.w.y * dt; q.rotation.z += u.w.z * dt; } }
+      // first the world with grenades, explosions and smoke, then gun and hands in front of it
+      r.autoClear = false; r.setClearColor(0, 0); r.clear(); const seen = !!(api.fx && s.world && api.fx.draw(s.world.list, s.t, s.world.view, s.world)); canvas.style.visibility = s.show || seen ? 'visible' : 'hidden'; if (seen) r.clearDepth();
       if (s.show) r.render(scene, cam);
     },
     icons() { // side views for the gun buttons
       const c = new T.OrthographicCamera(-1, 1, 1, -1, .1, 5), out = []; r.setPixelRatio(1);
       for (const G of guns) { const [a, b, lo, hi] = G.len, w = 264, h = 88, k = Math.max((b - a) / w, (hi - lo) / h) * 1.04; r.setSize(w, h, false); Object.assign(c, { left: -w / 2 * k, right: w / 2 * k, top: h / 2 * k, bottom: -h / 2 * k }); c.updateProjectionMatrix(); c.position.set(2, (lo + hi) / 2, -(a + b) / 2); c.lookAt(0, (lo + hi) / 2, -(a + b) / 2);
-        guns.forEach(q => q.g.visible = q === G); G.lh.visible = G.rh.visible = false; r.render(scene, c); out.push(canvas.toDataURL()); G.lh.visible = G.rh.visible = true; }
+        guns.forEach(q => q.g.visible = q === G); G.g.position.set(0, 0, 0); G.g.rotation.set(0, 0, 0); G.lh.visible = G.rh.visible = false; if (real) real.right.top.visible = real.left.top.visible = false; r.setClearColor(0, 0); r.clear(); r.render(scene, c); out.push(canvas.toDataURL()); G.lh.visible = G.rh.visible = true; }
       last = -1; api.size(W, H); return out;
     }
   };

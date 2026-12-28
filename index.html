@@ -13,6 +13,7 @@
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{background:var(--plum);color:var(--ink);font:16px/1.45 Saira,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button{font:600 16px/1.1 Saira,system-ui,sans-serif;color:var(--ink);background:none;border:0;min-height:44px;cursor:pointer;touch-action:manipulation}
+.hap{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;-webkit-tap-highlight-color:transparent}
 button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
 button:disabled{opacity:.45;cursor:not-allowed}
 [hidden]{display:none!important}
@@ -43,7 +44,7 @@ h1,h2{font:800 clamp(32px,9.4vw,42px)/1.05 var(--disp);margin:0}
 .go{display:block;width:100%;min-height:54px;border-radius:10px;background:var(--hot);font:800 24px/1 var(--disp);margin-top:18px}
 .alt{display:block;width:100%;border:1px solid var(--line);border-radius:10px;margin-top:10px}
 .panel .msg{color:#fff;background:#8c2436;border-radius:8px;padding:10px 12px;margin-top:12px}
-.panel .safe{font-size:14px;margin-top:14px}
+.panel .safe{font-size:14px;margin-top:14px}.panel a{color:inherit}
 input{font:600 16px/1 Saira,system-ui,sans-serif;color:var(--ink);background:rgba(255,246,238,.08);border:1px solid var(--line);border-radius:10px;height:46px;padding:0 12px;width:100%;-webkit-user-select:text;user-select:text}
 input::placeholder{color:var(--soft);opacity:.8}
 .join{display:grid;grid-template-columns:1fr auto;gap:8px}.join button{border:1px solid var(--line);border-radius:10px;padding:0 20px}#code{text-transform:uppercase}
@@ -70,7 +71,7 @@ input::placeholder{color:var(--soft);opacity:.8}
     <span class="lab" id="roomsLab">Khule rooms</span><div id="rooms"></div><p id="roomsNone"></p>
     <label class="lab" for="code">Ya room ka code daalo</label><div class="join"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="4 akshar"><button id="go">Judo</button></div>
   </div>
-  <p class="safe">Khuli jagah mein khelo, road aur seedhiyon se door. Sirf unhe target karo jo khel rahe hain, aur asli jaisi dikhne wali toy gun mat pakdo. Camera ki video isi phone par rehti hai. Room mein sirf naam, team, shirt ka color, phone ki disha, distance aur score jaata hai.</p>
+  <p class="safe">Khuli jagah mein khelo, road aur seedhiyon se door. Sirf unhe target karo jo khel rahe hain, aur asli jaisi dikhne wali toy gun mat pakdo. Camera ki video isi phone par rehti hai. Room mein sirf naam, team, shirt ka color, phone ki disha, distance aur score jaata hai. <a href="credits" target="_blank" rel="noopener">Models aur awaaz ke credits</a></p>
   <p class="safe" id="iosTip" hidden>iPhone par full screen: Safari mein Share dabao, phir "Add to Home Screen". Ab game Home Screen wale icon se kholo.</p>
   <div class="tools"><button id="sound">Awaaz on</button><claude-share></claude-share></div>
 </section></main>
@@ -175,6 +176,7 @@ dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:16px 0 0;font
 <script src="sense.js"></script>
 <script src="net.js"></script>
 <script src="guns.js"></script>
+<script src="nades.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

@@ -24,7 +24,7 @@ Server **ek hi instance** par chalna chahiye, kyunki rooms usi ki memory mein re
 4. **Blue** ya **Red team** chuno. Naya player apne aap chhoti team mein jaata hai, par badal sakta hai.
 5. Room banane wala **Match shuru karo** dabaye. Pehle Blue vs Red ka intro aata hai, phir 6 second chhupne ke liye milte hain.
 6. Upar dono teams ka score (kills) dikhta hai. Jis team ke saare player out ho jaayein woh haar jaati hai; time khatam hone par zyada kills wali team jeetti hai. Apni team ko goli nahi lagti.
-7. Har player ko ek match mein **1 grenade** aur **1 smoke** milta hai. Dono wahan girte hain jahan crosshair hai. Smoke ke peeche khada player 12 second tak nishane par nahi aata.
+7. Har player ko ek match mein **1 grenade** aur **1 smoke** milta hai. Dono wahan girte hain jahan crosshair hai. Grenade haath se chhootne ke 2.3 second baad phatta hai: 1.7 m tak seedha out, 5.5 m ke baad kuch nahi. Smoke ke peeche ya andar khada player kareeb 10 second tak nishane par nahi aata.
 
 **Full screen:** Android par pehle tap par apne aap ho jaata hai. iPhone par Safari mein Share > Add to Home Screen karo aur game us icon se kholo.
 
@@ -39,7 +39,11 @@ Server **ek hi instance** par chalna chahiye, kyunki rooms usi ki memory mein re
 | `fusion.js` | Maths: kaun, kitni door, kis disha mein |
 | `sense.js` | Phone kis taraf dekh raha hai |
 | `net.js` | Rooms se connection |
-| `guns.js`, `sound.js` | 3D guns aur awaaz |
+| `guns.js` | Guns aur haath: asli models `assets/` se; load hone tak code se bane guns |
+| `nades.js` | Grenade aur smoke ki 3D duniya (WebGL): dhamaka, dhool, malba, dhuaan |
+| `sound.js` | Awaaz: recordings `assets/` se, baaki code se |
+| `assets/` | Models, textures, dhamake ke frames, recordings. Koi file badlo to `game.js` mein `ART` ka number badhao |
+| `CREDITS.md` | Free models aur awaaz kisne banaye |
 | `model.json` | Body detection model (MoveNet Lightning, Google, Apache-2.0; tfjs roop `@vladmandic/human-models` se, MIT) |
 
 Camera ki video phone se bahar nahi jaati. Server ko sirf naam, shirt ka color, disha, distance aur score milta hai, aur woh kuch save nahi karta.
