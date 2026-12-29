@@ -66,13 +66,15 @@ const Fuse = (() => {
   const NONE = '-';
   // area: m2 a player may stand in. face: how closely chest and phone point the same way. gain, keep: weight of new and old frames. sure, lead: when to commit to a name.
   const cfg = { area: 700, face: 2.5, gain: .5, first: .8, keep: .72, sure: .66, lead: 2.5, pub: .6, back: .65 };
-  // z: { az, s, d, col, face } with az null while this phone's direction is unknown
+  // z: { az, s, d, col, face, like } with az null while this phone's direction is unknown.
+  // like: { id: proof } how well the clothes in view fit the players who were set in the lobby (mark.js); it replaces the shirt colour they typed in
   // list: [{ id, col, az, s, see: [{ id, p, az, d, age }] }], pos: result of locate()
   function score(me, z, list, pos) {
-    const L = {}, A = Math.log(cfg.area), norm = I0(cfg.face);
+    const L = {}, A = Math.log(cfg.area), norm = I0(cfg.face), any = Math.log(z.col ? .17 : .4); // any: how often a passer-by shows this colour
     for (const j of list) {
       const other = !NEAR[j.col];
-      let l = Math.log(z.col ? other ? .12 : z.col === j.col ? .78 : NEAR[z.col].includes(j.col) ? .08 : .025 : other ? .8 : .3);
+      const fit = z.like?.[j.id]; // other clothes speak louder than the right place: a stranger may well stand next to a player
+      let l = fit != null ? fit < 0 ? fit * 1.8 : fit : Math.log(z.col ? other ? .12 : z.col === j.col ? .78 : NEAR[z.col].includes(j.col) ? .08 : .025 : other ? .8 : .3) - any;
       if (z.az != null) {
         const p = pos.get(j.id);
         if (p) { const [x, y] = spot(z.az, z.d), S = sq(p.s) + sq(.16 * z.d) + sq(z.d * z.s) + .1; l += Math.max(-9, -(sq(x - p.x) + sq(y - p.y)) / 2 / S) - Math.log(TAU * S); } else l -= A;
@@ -88,7 +90,7 @@ const Fuse = (() => {
       } else l -= A;
       L[j.id] = l;
     }
-    if (list.length) L[NONE] = Math.log(.05) + Math.log(z.col ? .17 : .4) - A; // somebody who is not playing
+    if (list.length) L[NONE] = Math.log(z.like ? .2 : .05) - A; // somebody who is not playing
     return L;
   }
   function softmax(L) { const ids = Object.keys(L), m = Math.max(...ids.map(i => L[i])), e = ids.map(i => Math.exp(L[i] - m)), t = e.reduce((a, b) => a + b, 0); return Object.fromEntries(ids.map((i, n) => [i, e[n] / t])); }

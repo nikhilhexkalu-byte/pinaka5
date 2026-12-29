@@ -34,7 +34,7 @@ All other sounds are made in code (`sound.js`).
 
 ## Software
 
-[three.js](https://threejs.org) (MIT), [TensorFlow.js](https://www.tensorflow.org/js) (Apache-2.0), MoveNet Lightning (Google, Apache-2.0; tfjs version from `@vladmandic/human-models`, MIT).
+[three.js](https://threejs.org) (MIT), [TensorFlow.js](https://www.tensorflow.org/js) (Apache-2.0), MoveNet Lightning (Google, Apache-2.0; tfjs version from `@vladmandic/human-models`, MIT), [BodyPix](https://github.com/tensorflow/tfjs-models/tree/master/body-pix) MobileNetV1 0.50 (Google, Apache-2.0; cut down to its person outline, saved here as `outline.json`).
 
 ## Microsoft Rocketbox: MIT License
 

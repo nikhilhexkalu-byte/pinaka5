@@ -71,19 +71,19 @@ input::placeholder{color:var(--soft);opacity:.8}
     <span class="lab" id="roomsLab">Khule rooms</span><div id="rooms"></div><p id="roomsNone"></p>
     <label class="lab" for="code">Ya room ka code daalo</label><div class="join"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="4 akshar"><button id="go">Judo</button></div>
   </div>
-  <p class="safe">Khuli jagah mein khelo, road aur seedhiyon se door. Sirf unhe target karo jo khel rahe hain, aur asli jaisi dikhne wali toy gun mat pakdo. Camera ki video isi phone par rehti hai. Room mein sirf naam, team, shirt ka color, phone ki disha, distance aur score jaata hai. <a href="credits" target="_blank" rel="noopener">Models aur awaaz ke credits</a></p>
+  <p class="safe">Khuli jagah mein khelo, road aur seedhiyon se door. Sirf unhe target karo jo khel rahe hain, aur asli jaisi dikhne wali toy gun mat pakdo. Camera ki video isi phone par rehti hai. Room mein sirf naam, team, kapdon ka rang (number mein, photo nahi), phone ki disha, distance aur score jaata hai. <a href="credits" target="_blank" rel="noopener">Models aur awaaz ke credits</a></p>
   <p class="safe" id="iosTip" hidden>iPhone par full screen: Safari mein Share dabao, phir "Add to Home Screen". Ab game Home Screen wale icon se kholo.</p>
   <div class="tools"><button id="sound">Awaaz on</button><claude-share></claude-share></div>
 </section></main>
 
 <style>
-#lobby,#aim{background:none;pointer-events:none}#lobby .panel,#aim .panel{pointer-events:auto;margin-top:auto;background:rgba(44,26,51,.93);padding:16px 18px}
-#aim .panel{margin-bottom:0;padding:14px 18px;font-size:15px}#aim b{font-size:18px}#aim .two{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-top:12px}#aim .two button{margin:0;padding:0 16px}
-@media(max-height:520px){#lobby .panel,#aim .panel{margin:auto 0;max-width:44vw}}
+#lobby,#aim,#tag{background:none;pointer-events:none}#lobby .panel,#aim .panel,#tag .panel{pointer-events:auto;margin-top:auto;background:rgba(44,26,51,.93);padding:16px 18px}
+#aim .panel,#tag .panel{margin-bottom:0;padding:14px 18px;font-size:15px}#aim b,#tag b{font-size:18px}.two{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-top:12px}.two button{margin:0;padding:0 16px}
+@media(max-height:520px){#lobby .panel,#aim .panel,#tag .panel{margin:auto 0;max-width:44vw}}
 .head{display:flex;align-items:center;gap:12px}.head h2{font-size:30px}#roomCode{letter-spacing:.06em}.head button{margin-left:auto;border:1px solid var(--line);border-radius:10px;padding:0 14px}
 #people{list-style:none;margin:10px 0 0;padding:0}#people li{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}#people i{width:18px;height:18px;border-radius:5px;flex:none}#people span{margin-left:auto;color:var(--soft);font-size:14px;text-align:right}
 .teams{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.teams button{border-radius:10px;border:3px solid transparent;background:color-mix(in srgb,var(--c) 45%,var(--plum));font:800 20px/1 var(--disp);min-height:48px}.teams button[aria-pressed=true]{background:var(--c);border-color:#fff}
-#people li{border-left:5px solid var(--c);padding-left:9px}
+#people li{border-left:5px solid var(--c);padding-left:9px;min-height:52px}#people .tag{flex:none;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:14px;min-width:88px}#people .tag.done{border-color:#7fdc8c;color:#b9f3c1}
 #mark.done{border-color:#7fdc8c;color:#b9f3c1}
 #lobby .go{margin-top:12px}
 </style>
@@ -102,6 +102,11 @@ input::placeholder{color:var(--soft);opacity:.8}
   <p>Door ki ek hi cheez (ped, khamba, building) par sab apna crosshair rakho, phir button dabao.</p>
   <div class="two"><button class="alt" id="skip">Baad mein</button><button class="go" id="set">Yahi disha hai</button></div>
 </section></div>
+<div class="sheet" id="tag" hidden><section class="panel">
+  <b><span id="tagName"></span> ko set karo</b>
+  <p id="tagTip" role="status"></p>
+  <div class="two"><button class="alt" id="tagBack">Wapas</button><button class="go" id="tagSet">Yahi hai</button></div>
+</section></div>
 
 <style>
 #hud{position:absolute;inset:0;pointer-events:none}
@@ -110,7 +115,7 @@ input::placeholder{color:var(--soft);opacity:.8}
 .topbox{position:absolute;top:calc(10px + var(--st));left:calc(10px + var(--sl));right:calc(10px + var(--sr));display:grid;gap:8px}
 .bar{display:flex;gap:8px;align-items:center}
 #clock{background:var(--plate);border-radius:10px;font:800 24px/40px var(--disp);padding:0 10px;font-variant-numeric:tabular-nums}
-#full{margin-left:auto}#full,#quit{width:44px;height:44px;flex:none}#full[hidden]+#quit{margin-left:auto}#full svg,#quit svg{width:20px;height:20px}
+#free,#full,#quit{width:44px;height:44px;flex:none}#board{margin-right:auto}#free svg{width:26px;height:26px}#full svg,#quit svg{width:20px;height:20px}
 #board{display:flex;gap:6px}.foe{width:26px}.foe i{display:block;height:8px;border-radius:4px;background:rgba(25,10,30,.6);overflow:hidden}.foe i b{display:block;height:100%;background:var(--c)}.foe.out{opacity:.35}
 .score{display:none;align-items:center;gap:8px;height:40px;min-width:64px;padding:0 9px;border-radius:10px;border:2px solid transparent}.score b{font:800 27px/1 var(--disp);font-variant-numeric:tabular-nums}
 .score span{display:grid;grid-template-columns:repeat(3,8px);gap:3px}.score i{width:8px;height:8px;border-radius:50%;background:#fff}.score i.off{background:none;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
@@ -145,7 +150,7 @@ dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:16px 0 0;font
 </style>
 <div id="hud" hidden>
   <div class="topbox"><div class="bar"><div class="score" id="scoreB" role="img"><b>0</b><span></span></div><div id="clock">3:00</div><div class="score" id="scoreR" role="img"><b>0</b><span></span></div><div id="board"></div>
-    <button class="ic" id="full" aria-label="Full screen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button class="ic" id="quit" aria-label="Band karo"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+    <button class="ic" id="free" aria-label="Chuna hua target hatao" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><path d="M4 20L20 4" stroke="#ff4550"/></svg></button><button class="ic" id="full" aria-label="Full screen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button class="ic" id="quit" aria-label="Band karo"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
   <div class="under"><canvas id="radar" width="192" height="192" hidden></canvas><div id="feed" aria-live="polite"></div></div></div>
   <div id="lock"></div>
   <div id="nades">
@@ -175,6 +180,7 @@ dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:16px 0 0;font
 <script src="fusion.js"></script>
 <script src="sense.js"></script>
 <script src="net.js"></script>
+<script src="mark.js"></script>
 <script src="guns.js"></script>
 <script src="nades.js"></script>
 <script src="game.js"></script>
