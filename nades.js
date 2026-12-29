@@ -29,14 +29,14 @@ function makeWorld(K, still) {
   /* ---------- soft pieces: smoke, dust, fire, glow ---------- */
   const MAX = 300, quad = new T.InstancedBufferGeometry(), attr = {};
   quad.setAttribute('position', new T.BufferAttribute(new Float32Array([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0]), 3)); quad.setIndex([0, 1, 2, 0, 2, 3]);
-  for (const [n, k] of [['iP', 3], ['iA', 4], ['iB', 4], ['iC', 4]]) { attr[n] = new T.InstancedBufferAttribute(new Float32Array(MAX * k), k); attr[n].setUsage(T.DynamicDrawUsage); quad.setAttribute(n, attr[n]); }
-  // iP place, iA size, turn, frame, sheet (4 = glow, 5 = shock ring), iB colour and alpha, iC own light, fire glow, how far it has worn thin, contrast
+  for (const [n, k] of [['iP', 4], ['iA', 4], ['iB', 4], ['iC', 4]]) { attr[n] = new T.InstancedBufferAttribute(new Float32Array(MAX * k), k); attr[n].setUsage(T.DynamicDrawUsage); quad.setAttribute(n, attr[n]); }
+  // iP place and the distance of the middle of its cloud, iA size, turn, frame, sheet (4 = glow, 5 = shock ring), iB colour and alpha, iC own light, fire glow, how far it has worn thin, contrast
   const mat = new T.ShaderMaterial({
     uniforms: { t0: { value: null }, t1: { value: null }, t2: { value: null }, t3: { value: null }, uAmb: { value: V(1, 1, 1) } }, transparent: true, depthTest: false, depthWrite: false,
     blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor,
-    vertexShader: `attribute vec3 iP; attribute vec4 iA, iB, iC; varying vec2 vA, vB, vQ; varying vec4 vCol, vC; varying float vMix, vS, vNear;
+    vertexShader: `attribute vec4 iP, iA, iB, iC; varying vec2 vA, vB, vQ; varying vec4 vCol, vC; varying float vMix, vS, vNear;
       vec2 cell(float f, vec2 g, vec2 q) { float c = mod(f, g.x), w = floor(f / g.x + .001); return (vec2(c, w) + vec2(q.x, 1. - q.y)) / g; }
-      void main() { vec4 v = viewMatrix * vec4(iP, 1.); float s = sin(iA.y), c = cos(iA.y); vec2 q = position.xy; v.xy += vec2(q.x * c - q.y * s, q.x * s + q.y * c) * iA.x; gl_Position = projectionMatrix * v;
+      void main() { vec4 v = viewMatrix * vec4(iP.xyz, 1.); float s = sin(iA.y), c = cos(iA.y); vec2 q = position.xy; v.xy += vec2(q.x * c - q.y * s, q.x * s + q.y * c) * iA.x; gl_Position = projectionMatrix * v; float w = max(-v.z, iP.w); gl_Position.z = (projectionMatrix[3][2] - projectionMatrix[2][2] * w) / w * gl_Position.w; // against walls the near half of a cloud counts as its middle: a cloud behind a wall must not peep through
         vNear = smoothstep(.12, .75, -v.z); vS = iA.w; vCol = iB; vC = iC; vQ = q * 2.; vec2 g = iA.w < 1.5 ? vec2(5.) : iA.w < 2.5 ? vec2(8.) : vec2(6.); float n = g.x * g.y, f = iA.w < 1.5 ? clamp(iA.z, 0., n - 1.001) : mod(iA.z, n), a = floor(f), b = iA.w < 1.5 ? min(a + 1., n - 1.) : mod(a + 1., n);
         vMix = f - a; vA = cell(a, g, q + .5); vB = cell(b, g, q + .5); }`,
     fragmentShader: `uniform sampler2D t0, t1, t2, t3; uniform vec3 uAmb; varying vec2 vA, vB, vQ; varying vec4 vCol, vC; varying float vMix, vS, vNear;
@@ -49,11 +49,11 @@ function makeWorld(K, still) {
         vec3 c = vCol.rgb * uAmb * vC.x * mix(1., smoothstep(.10, .78, l) * 1.05 + .28, vC.w) + vec3(1., .42, .10) * vC.y * (.35 + l); gl_FragColor = vec4(c * k, k); }`
   });
   const cloud = new T.Mesh(quad, mat); cloud.frustumCulled = false; soft.add(cloud);
-  const pool = [...Array(MAX * 3)].map(() => ({})); let used = 0;
-  const put = (x, y, z, size, turn, frame, sheet, cr, cg, cb, a, light = 1, glow = 0, thin = 0, contrast = 1) => { if (a < .006 || used >= pool.length) return; const p = pool[used++]; p.x = x; p.y = y; p.z = z; p.s = size; p.t = turn; p.f = frame; p.h = sheet; p.r = cr; p.g = cg; p.b = cb; p.a = a; p.l = light; p.e = glow; p.n = thin; p.c = contrast; };
+  const pool = [...Array(MAX * 3)].map(() => ({})); let used = 0, mid = 0; // mid: how far the middle of the cloud now being drawn is
+  const put = (x, y, z, size, turn, frame, sheet, cr, cg, cb, a, light = 1, glow = 0, thin = 0, contrast = 1) => { if (a < .006 || used >= pool.length) return; const p = pool[used++]; p.m = mid; p.x = x; p.y = y; p.z = z; p.s = size; p.t = turn; p.f = frame; p.h = sheet; p.r = cr; p.g = cg; p.b = cb; p.a = a; p.l = light; p.e = glow; p.n = thin; p.c = contrast; };
 
   /* the soft layer is drawn small and laid over the picture: smoke has no fine edges, and phones have to fill far fewer pixels */
-  const rt = new T.WebGLRenderTarget(4, 4, { depthBuffer: false, stencilBuffer: false }); const CAPS = 14;
+  const rt = new T.WebGLRenderTarget(4, 4, { depthBuffer: true, stencilBuffer: false }); const CAPS = 14;
   const lay = new T.ShaderMaterial({ uniforms: { t: { value: rt.texture }, uN: { value: 0 }, uC: { value: [...Array(CAPS)].map(() => new T.Vector4()) }, uR: { value: new Float32Array(CAPS) }, uS: { value: new T.Vector2(1, 1) } }, transparent: true, depthTest: false, depthWrite: false,
     blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor, vertexShader: 'varying vec2 v; void main() { v = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }',
     // a person who stands in front of the smoke must stay visible: cut the body out, given as limbs with a thickness
@@ -62,6 +62,14 @@ function makeWorld(K, still) {
         for (int i = 0; i < ${CAPS}; i++) { if (i >= uN) break; vec2 a = uC[i].xy, b = uC[i].zw - a, q = p - a; float d = length(q - b * clamp(dot(q, b) / max(dot(b, b), .01), 0., 1.)); m = min(m, smoothstep(uR[i] * .82, uR[i] * 1.25 + 1., d)); }
         float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5; gl_FragColor = max(vec4(0.), c + n / 255. * step(.01, c.a)) * m; }` });
   const sheet = new T.Mesh(new T.PlaneGeometry(2, 2), lay); sheet.frustumCulled = false; full.add(sheet);
+
+  /* ---------- the walls of the real place: they go into the depth only, so whatever is behind them does not show ---------- */
+  const bare = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide }), form = new T.BufferGeometry(), veils = [solid, soft].map(s => { const m = new T.Mesh(form, bare); m.frustumCulled = false; m.renderOrder = -10; m.visible = false; s.add(m); return m; }); let formAt = null, formW = 0, formH = 0;
+  function walls(s) { // s: Walls.sheet() or null
+    const on = !!s; veils.forEach(m => m.visible = on); mat.depthTest = on; if (!on || s === formAt) return; formAt = s;
+    if (s.w !== formW || s.h !== formH) { formW = s.w; formH = s.h; const q = []; for (let j = 0; j + 1 < s.h; j++) for (let i = 0; i + 1 < s.w; i++) { const k = j * s.w + i; q.push(k, k + s.w, k + 1, k + 1, k + s.w, k + s.w + 1); } form.setIndex(q); form.setAttribute('position', new T.BufferAttribute(new Float32Array(s.points.length), 3)); }
+    form.attributes.position.array.set(s.points); form.attributes.position.needsUpdate = true;
+  }
 
   /* ---------- sparks: thin streaks along their own path ---------- */
   const SP = 150, sg = new T.InstancedBufferGeometry(), sA = new T.InstancedBufferAttribute(new Float32Array(SP * 3), 3), sB = new T.InstancedBufferAttribute(new Float32Array(SP * 3), 3), sC = new T.InstancedBufferAttribute(new Float32Array(SP * 4), 4); let sparks = 0;
@@ -84,16 +92,22 @@ function makeWorld(K, still) {
   const burns = [...Array(6)].map(() => ground(burn)), shades = [...Array(8)].map(() => ground(shade));
 
   /* ---------- the throw: first arc, two hops, a short roll ---------- */
-  const G = 9.81, HOP = [.34, .20], path = n => n.way ||= (() => { const S = n.start, D = Math.hypot(n.pos.x - S.x, n.pos.z - S.z), t1 = clamp(.50 + D * .045, .5, 1.4), h = n.type === 's' ? .035 : .034; return { S: S.clone(), t1, h, vy: (h - S.y + G * t1 * t1 / 2) / t1 }; })();
+  // n.wall: a wall stands in the way at that distance from the phone. Then it goes there, falls, and rolls back to where it comes to rest
+  const G = 9.81, HOP = [.34, .20], path = n => n.way ||= (() => { if (n.wall) { const S = n.start, l = Math.hypot(n.pos.x, n.pos.z) || 1, B = V(n.pos.x / l * n.wall, 0, n.pos.z / l * n.wall), t1 = clamp(.32 + Math.hypot(B.x - S.x, B.z - S.z) * .045, .32, 1.1), h = .035, yw = clamp(S.y + .2 - n.wall * .05, .5, 1.5), t2 = Math.sqrt(2 * (yw - h) / G); return { S: S.clone(), B, t1, t2, h, yw, vy: (yw - S.y + G * t1 * t1 / 2) / t1, total: t1 + t2 + .30 }; } const S = n.start, D = Math.hypot(n.pos.x - S.x, n.pos.z - S.z), t1 = clamp(.50 + D * .045, .5, 1.4), h = n.type === 's' ? .035 : .034; return { S: S.clone(), t1, h, vy: (h - S.y + G * t1 * t1 / 2) / t1, total: t1 + HOP[0] + HOP[1] }; })();
   function flight(n, s, o) { // where is it s seconds after it left the hand? o: { p, spin, down (it lies on the ground), hit (which touch came last) }
     const w = path(n), E = n.pos, [a, b] = HOP; let u, y, hit = 0;
+    if (w.B) {
+      if (s < w.t1) { u = s / w.t1; o.p.set(lerp(w.S.x, w.B.x, u), w.S.y + w.vy * s - G * s * s / 2, lerp(w.S.z, w.B.z, u)); o.hit = 0; return o; } s -= w.t1;
+      if (s < w.t2) { u = .60 * s / w.t2; y = w.yw - G * s * s / 2; hit = 1; } else if ((s -= w.t2) < .19) { u = .60 + .20 * s / .19; y = w.h + G / 2 * s * (.19 - s); hit = 2; } else if ((s -= .19) < .11) { u = .80 + .08 * s / .11; y = w.h + G / 2 * s * (.11 - s); hit = 3; } else { u = 1 - .12 * Math.exp(-(s - .11) * 5); y = w.h; hit = 3; }
+      o.p.set(lerp(w.B.x, E.x, u), Math.max(w.h, y), lerp(w.B.z, E.z, u)); o.hit = hit; return o;
+    }
     if (s < w.t1) { u = .80 * s / w.t1; y = w.S.y + w.vy * s - G * s * s / 2; } else if ((s -= w.t1) < a) { u = .80 + .13 * s / a; y = w.h + G / 2 * s * (a - s); hit = 1; } else if ((s -= a) < b) { u = .93 + .045 * s / b; y = w.h + G / 2 * s * (b - s); hit = 2; } else { s -= b; const k = 1 - Math.exp(-s * 5); u = .975 + .025 * k; y = w.h; hit = 3; }
     o.p.set(lerp(w.S.x, E.x, u), Math.max(w.h, y), lerp(w.S.z, E.z, u)); o.hit = hit; return o;
   }
   const air = { p: V(0, 0, 0), hit: 0 }, axis = V(0, 0, 0), qa = new T.Quaternion(), qb = new T.Quaternion(), UP = V(0, 1, 0);
   function showNade(n, s) { // s: seconds in the air
     if (!n.mesh) { const o = n.type === 's' ? real.can : real.frag; n.mesh = o.g.clone(true); n.mesh.visible = true; n.mesh.traverse(q => { q.visible = true; q.castShadow = false; }); const top = n.mesh.children[n.mesh.children.length - 1]; n.lever = top.children[1]; top.children[2].visible = top.children[3].visible = false; n.lever.userData.at = n.lever.position.clone(); solid.add(n.mesh); }
-    flight(n, s, air); const w = path(n), total = w.t1 + HOP[0] + HOP[1], turns = Math.min(s, total) * 11 + clamp(s - total, 0, .6) * 4, lie = step(w.t1, total, s); axis.set(n.pos.z - w.S.z, 0, w.S.x - n.pos.x).normalize(); if (!axis.lengthSq()) axis.set(1, 0, 0);
+    flight(n, s, air); const w = path(n), total = w.total, turns = Math.min(s, total) * 11 + clamp(s - total, 0, .6) * 4, lie = step(w.t1 + (w.t2 || 0), total, s); axis.set(n.pos.z - w.S.z, 0, w.S.x - n.pos.x).normalize(); if (!axis.lengthSq()) axis.set(1, 0, 0);
     qa.setFromAxisAngle(axis, -turns); qb.setFromAxisAngle(axis, Math.PI / 2).premultiply(Q4.setFromAxisAngle(UP, (n.rot || 0) * .4)); n.mesh.quaternion.copy(qa).slerp(qb, lie); n.mesh.position.copy(air.p); n.mesh.scale.setScalar(1);
     n.lever.visible = s < .55; const k = Math.max(0, s - .05); n.lever.position.copy(n.lever.userData.at).add(P3.set(k * .9, k * .5, 0)); n.lever.rotation.set(0, 0, -k * 9); // the spoon springs off
     n.lying = lie > .98; return air;
@@ -115,8 +129,8 @@ function makeWorld(K, still) {
     for (let i = 0; i < 18; i++) { const L = 1.5 + 1.1 * R(i + 80), o = s / L; if (o > 1) continue; const a = i / 18 * 6.283 + R(i + 81) * .4, v = 9 + 5 * R(i + 82), k = (1 - Math.exp(-s * 3.6)) / 3.6, d = .3 + v * k; // a ring of dust along the ground
       put(x + Math.cos(a) * d, .22 + .35 * o, z + Math.sin(a) * d, .6 + 1.7 * (1 - Math.exp(-s * 2.5)), (R(i + 83) - .5) * 3, 36 * R(i + 84) + s * 9, 3, .70, .65, .57, .85 * step(0, .04, s) * (1 - o) ** 1.2, 1.1, 0, o * .45, .55); }
     if (s > .5) for (let i = 0; i < 6; i++) { const L = 3.2 + 2 * R(i + 100), q = s - .5 - i * .22; if (q < 0 || q > L) continue; const o = q / L; put(x + (R(i + 101) - .5) * .6 + q * .16, .3 + q * .62, z + (R(i + 102) - .5) * .6, .8 + 1.9 * o, R(i + 103) * 6 + q * .15, 36 * R(i + 104) + q * 8, 3, .33, .31, .30, .5 * step(0, .4, q) * (1 - step(.4, 1, o)), 1, 0, o * .4, .7); }
-    if (s < .75) for (let i = 0; i < 46 && sparks < SP; i++) { const L = .22 + .5 * R(i + 120) ** 2; if (s > L) continue; const a = R(i + 121) * 6.283, el = Math.asin(R(i + 122) * .98), v = 9 + 21 * R(i + 123), at = (q, o) => { const k = (1 - Math.exp(-q * 2.6)) / 2.6; o[0] = x + Math.cos(a) * Math.cos(el) * v * k; o[1] = Math.max(.02, .3 + Math.sin(el) * v * k - 4.9 * q * q); o[2] = z + Math.sin(a) * Math.cos(el) * v * k; }, k = 1 - s / L, j = sparks++; at(Math.max(0, s - .028), tmpA); at(s, tmpB); sA.setXYZ(j, ...tmpA); sB.setXYZ(j, ...tmpB); sC.setXYZW(j, 1.0 * k + .2, (.72 * k + .05) * (.6 + .4 * k), .32 * k * k, .007 + .008 * R(i + 124)); }
-    if (s < 3.4) for (let i = 0; i < 44 && rocks.count < ROCK; i++) { const a = R(i + 140) * 6.283, el = .35 + 1.05 * R(i + 141), v = 3.2 + 7.5 * R(i + 142), vy = Math.sin(el) * v, vh = Math.cos(el) * v, t1 = (vy + Math.sqrt(vy * vy + 2 * G * .2)) / G, k = .012 + .032 * R(i + 143) ** 2.2, hop = .24, t2 = t1 * hop; let h, y, turn = s * (8 + 14 * R(i + 144));
+    if (s < .75 && !n.shut) for (let i = 0; i < 46 && sparks < SP; i++) { const L = .22 + .5 * R(i + 120) ** 2; if (s > L) continue; const a = R(i + 121) * 6.283, el = Math.asin(R(i + 122) * .98), v = 9 + 21 * R(i + 123), at = (q, o) => { const k = (1 - Math.exp(-q * 2.6)) / 2.6; o[0] = x + Math.cos(a) * Math.cos(el) * v * k; o[1] = Math.max(.02, .3 + Math.sin(el) * v * k - 4.9 * q * q); o[2] = z + Math.sin(a) * Math.cos(el) * v * k; }, k = 1 - s / L, j = sparks++; at(Math.max(0, s - .028), tmpA); at(s, tmpB); sA.setXYZ(j, ...tmpA); sB.setXYZ(j, ...tmpB); sC.setXYZW(j, 1.0 * k + .2, (.72 * k + .05) * (.6 + .4 * k), .32 * k * k, .007 + .008 * R(i + 124)); }
+    if (s < 3.4 && !n.shut) for (let i = 0; i < 44 && rocks.count < ROCK; i++) { const a = R(i + 140) * 6.283, el = .35 + 1.05 * R(i + 141), v = 3.2 + 7.5 * R(i + 142), vy = Math.sin(el) * v, vh = Math.cos(el) * v, t1 = (vy + Math.sqrt(vy * vy + 2 * G * .2)) / G, k = .012 + .032 * R(i + 143) ** 2.2, hop = .24, t2 = t1 * hop; let h, y, turn = s * (8 + 14 * R(i + 144));
       if (s < t1) { h = vh * s; y = .2 + vy * s - G * s * s / 2; } else if (s < t1 + t2) { const q = s - t1; h = vh * (t1 + q * .5); y = G / 2 * q * (t2 - q); } else { h = vh * (t1 + t2 * .5); y = 0; turn = (t1 + t2) * (8 + 14 * R(i + 144)); }
       const f = 1 - step(2.6, 3.4, s); P3.set(x + Math.cos(a) * h, y + k * .6, z + Math.sin(a) * h); Q4.setFromEuler(E3.set(turn, turn * .7 + i, turn * .4)); rocks.setMatrixAt(rocks.count++, M4.compose(P3, Q4, S3.setScalar(k * f + 1e-5))); }
     const l = Math.exp(-s * 6) * (s < .05 ? 1.6 : 1); if (l > glowLight.userData.k) { glowLight.userData.k = l; glowLight.position.set(x, 1, z); }
@@ -134,7 +148,7 @@ function makeWorld(K, still) {
     if (s < LIFE - 4) for (let i = 0; i < 9; i++) { const L = .95, q = ((s + i * L / 9) % L) / L, b = Math.floor((s + i * L / 9) / L) * 9 + i; if (s < q * L) continue; const k = 1 - step(LIFE - 6, LIFE - 4, s); // gas shooting out of the can
       put(x + (R(b, 20) - .5) * 1.1 * q + wind * q, .10 + 1.35 * q ** .75, z + (R(b, 21) - .5) * 1.1 * q, .16 + 1.15 * q, R(b, 22) * 6, 36 * R(b, 23) + q * 12, 3, .86, .86, .87, .9 * k * step(0, .08, q) * (1 - q) ** .7, 1, 0, .05, .5); }
     // standing inside: the smoke fills the whole picture
-    const e = Math.hypot(x, z), y = view.eye, inside = step(DOME * 1.02, DOME * .55, Math.hypot(e, Math.max(0, y - 1.2) * .8)) * spread(s) * thick(s); if (inside > white) white = inside;
+    const e = Math.hypot(x, z), y = view.eye, inside = n.shut ? 0 : step(DOME * 1.02, DOME * .55, Math.hypot(e, Math.max(0, y - 1.2) * .8)) * spread(s) * thick(s); if (inside > white) white = inside;
   }
   let white = 0; const mistQuad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: { uK: { value: 0 }, uC: { value: V(1, 1, 1) } }, transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor,
     vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform float uK; uniform vec3 uC; void main() { gl_FragColor = vec4(uC * uK, uK); }' })); mistQuad.frustumCulled = false; mistQuad.renderOrder = -1; soft.add(mistQuad);
@@ -147,21 +161,22 @@ function makeWorld(K, still) {
   const eyeV = V(0, 0, 0), order = [];
   function draw(list, t, v, o = {}) { // list: thrown things with pos (on the ground) and start (at the hand); t in ms. Returns false if there is nothing to draw.
     const on = ready && list.some(n => n.pos); if (!on) { for (const n of list) drop(n); return false; }
-    look(v); used = sparks = 0; white = 0; rocks.count = 0; glowLight.userData.k = 0; burns.forEach(b => b.visible = false); shades.forEach(b => b.visible = false); let ib = 0, is = 0; const fogs = list.filter(n => n.pos && n.type === 's' && t > n.bang).length;
+    look(v); walls(o.walls); used = sparks = 0; white = 0; rocks.count = 0; glowLight.userData.k = 0; burns.forEach(b => b.visible = false); shades.forEach(b => b.visible = false); let ib = 0, is = 0; const fogs = list.filter(n => n.pos && n.type === 's' && t > n.bang).length;
     for (const n of list) {
       if (!n.pos) { drop(n); continue; } const s = (t - n.t) / 1000, b = (t - n.bang) / 1000; n.seed ??= hash(n.rot || 1, 9) * 50;
       if (s >= 0 && (b < 0 || n.type === 's')) { const a = showNade(n, s); if (is < shades.length) { const q = shades[is++], h = a.p.y; q.visible = h < 1.2; q.position.set(a.p.x, .006, a.p.z); q.scale.setScalar(.16 + h * .3); q.material.opacity = .85 * (1 - h / 1.2); if (n.type === 's' && b > LIFE - .6) drop(n); } } else drop(n);
+      if (b >= 0) { const I = cam.matrixWorldInverse.elements; mid = -(I[2] * n.pos.x + I[6] * .8 + I[10] * n.pos.z + I[14]); }
       if (b >= 0 && n.type === 'g') { blast(n, b, n.seed); if (ib < burns.length) { const q = burns[ib++]; q.visible = true; q.position.set(n.pos.x, .004 + ib * .0006, n.pos.z); q.rotation.y = n.seed; q.scale.setScalar(3.5); q.material.opacity = .86 * step(.05, .4, b) * (1 - step(16, 22, b)); } }
       if (b >= 0 && n.type === 's' && b < LIFE) fog(n, b, n.seed, fogs);
     }
     const L = glowLight.userData.k; glowLight.intensity = L * 60; amb = o.amb || amb; mat.uniforms.uAmb.value.set(...amb); rocks.instanceMatrix.needsUpdate = true; sg.instanceCount = sparks; streak.visible = sparks > 0; if (sparks) sA.needsUpdate = sB.needsUpdate = sC.needsUpdate = true;
     // far pieces first
     const I = cam.matrixWorldInverse.elements; order.length = 0; for (let i = 0; i < used; i++) { const p = pool[i]; p.d = p.h > 3.5 ? 1e3 : I[2] * p.x + I[6] * p.y + I[10] * p.z + I[14]; if (p.h > 3.5 || p.d < -.12) order.push(p); } order.sort((a, b) => a.d - b.d); const c = Math.min(MAX, order.length), from = order.length - c, f = [attr.iP.array, attr.iA.array, attr.iB.array, attr.iC.array];
-    for (let i = 0; i < c; i++) { const p = order[from + i], j = i * 3, k = i * 4; f[0][j] = p.x; f[0][j + 1] = p.y; f[0][j + 2] = p.z; f[1][k] = p.s; f[1][k + 1] = p.t; f[1][k + 2] = p.f; f[1][k + 3] = p.h; f[2][k] = p.r; f[2][k + 1] = p.g; f[2][k + 2] = p.b; f[2][k + 3] = p.a; f[3][k] = p.l; f[3][k + 1] = p.e; f[3][k + 2] = p.n; f[3][k + 3] = p.c; }
+    for (let i = 0; i < c; i++) { const p = order[from + i], k = i * 4; f[0][k] = p.x; f[0][k + 1] = p.y; f[0][k + 2] = p.z; f[0][k + 3] = p.m; f[1][k] = p.s; f[1][k + 1] = p.t; f[1][k + 2] = p.f; f[1][k + 3] = p.h; f[2][k] = p.r; f[2][k + 1] = p.g; f[2][k + 2] = p.b; f[2][k + 3] = p.a; f[3][k] = p.l; f[3][k + 1] = p.e; f[3][k + 2] = p.n; f[3][k + 3] = p.c; }
     for (const n in attr) attr[n].needsUpdate = true; quad.instanceCount = c; cloud.visible = c > 0; mistQuad.visible = white > .01; mistQuad.material.uniforms.uK.value = white * .985; mistQuad.material.uniforms.uC.value.set(.62 * amb[0], .625 * amb[1], .64 * amb[2]);
 
     const size = r.getDrawingBufferSize(new T.Vector2()), w = Math.max(64, Math.round(size.x * scale)), h = Math.max(64, Math.round(size.y * scale)); if (rt.width !== w || rt.height !== h) rt.setSize(w, h);
-    if (c || white > .01) { r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(true, false, false); r.render(soft, cam); r.setRenderTarget(null); }
+    if (c || white > .01) { r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(true, true, false); r.render(soft, cam); r.setRenderTarget(null); }
     r.render(solid, cam); if (c || white > .01) { const m = (o.mask || []).slice(0, CAPS), u = lay.uniforms; u.uN.value = m.length; m.forEach((q, i) => { u.uC.value[i].set(...q[0], ...q[1]); u.uR.value[i] = q[2]; }); u.uS.value.set(v.W, v.H); r.render(full, flat); } if (sparks) r.render(hot, cam); return true;
   }
   function warm() { // compile and upload everything once, out of sight, so that the first bang does not stutter

@@ -29,7 +29,7 @@ Server **ek hi instance** par chalna chahiye, kyunki rooms usi ki memory mein re
 
 **Practice (ek phone):** frame, health aur nishaan sirf us insaan par aate hain jisko goli lagi. Kisi insaan par tap karo to sirf wahi target rehta hai; dobara tap ya upar wala target button use hata deta hai.
 
-**Deewar:** goli tabhi lagti hai jab shareer ka woh hissa camera mein sach mein dikh raha ho. Deewar, khambe ya gaadi ke peeche chhupa hissa safe hai, aur poora chhupte hi frame hat jaata hai.
+**Deewar:** goli tabhi lagti hai jab shareer ka woh hissa camera mein sach mein dikh raha ho. Deewar, khambe ya gaadi ke peeche chhupa hissa safe hai, aur poora chhupte hi frame hat jaata hai. Grenade aur smoke deewar se takra kar uske saamne girte hain, aur deewar ke peeche ka dhamaka ya dhuaan dikhta nahi. Deewar ki doori ek chhota model camera ki photo aur phone ke direction sensor se naapta hai; woh andaza hai, isliye kabhi thoda aage-peeche ho sakta hai.
 
 **Full screen:** Android par pehle tap par apne aap ho jaata hai. iPhone par Safari mein Share > Add to Home Screen karo aur game us icon se kholo.
 
@@ -42,6 +42,7 @@ Server **ek hi instance** par chalna chahiye, kyunki rooms usi ki memory mein re
 | `server.js` | Game bhejta hai aur ek room ke phones ko jodta hai |
 | `index.html`, `game.js` | Screens aur game ke niyam |
 | `fusion.js` | Maths: kaun, kitni door, kis disha mein |
+| `walls.js` | Farsh kahan khatam hota hai aur deewar kitni door hai (model: `assets/walls.bin`, isi game ke liye sikhaya gaya) |
 | `mark.js` | Kapdon ke rang se pehchan, aur shareer ka kaunsa hissa dikh raha hai |
 | `sense.js` | Phone kis taraf dekh raha hai |
 | `net.js` | Rooms se connection |

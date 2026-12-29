@@ -117,7 +117,7 @@ function makePerson(k, now) {
   if (t < 9) return null;
   const face = [0, 1, 2, 3, 4].filter(ok), head = face.length
     ? [face.reduce((s, i) => s + k[i][0], 0) / face.length, face.reduce((s, i) => s + k[i][1], 0) / face.length] : [ms[0], ms[1] - t * .5];
-  const caps = [], limb = (a, b, r) => ok(a) && ok(b) && caps.push([k[a], k[b], t * r]);
+  const caps = [], limb = (a, b, r) => ok(a) && ok(b) && Math.hypot(k[a][0] - k[b][0], k[a][1] - k[b][1]) < t * 1.5 && caps.push([k[a], k[b], t * r]); // a longer limb belongs to two people
   limb(5, 7, .15); limb(7, 9, .13); limb(6, 8, .15); limb(8, 10, .13); limb(11, 13, .19); limb(13, 15, .15); limb(12, 14, .19); limb(14, 16, .15);
   return { k, ms, mh, t, head, hr: t * .27, br: Math.max(sw * .52, t * .26), caps, at: now, color: null,
     quad: [k[5], k[6], hips ? k[11] : [k[5][0], mh[1]], hips ? k[12] : [k[6][0], mh[1]]] };
@@ -152,8 +152,10 @@ async function loadModel() {
   $('load').hidden = false; $('loadBar').style.width = '4%';
   window.regeneratorRuntime ??= null; // lets the library start without eval, which the page's security rules may block
   if (!window.tf) await lib('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.es2017.min.js');
+  const far = Walls.fetch('assets/', ART); far.catch(() => {}); // only grenades and smoke need it, so nobody has to wait for it for long
   const m = await fetchModel('model.json', 10, 80, 6.4e6); // MoveNet Lightning (Google, Apache-2.0), tfjs conversion from @vladmandic/human-models (MIT)
   shape = await fetchModel('outline.json', 80, 96, 1.6e6).catch(e => { console.warn(e); return null; }); // BodyPix (Google, Apache-2.0). Without it the game trusts the joints alone
+  await Promise.race([far.then(Walls.start), new Promise(ok => setTimeout(ok, 5000))]).catch(e => console.warn('walls', e));
   model = m; await infer(new ImageData(GRAB, GRAB)); $('load').hidden = true;
 }
 async function infer(img, lum = 128) { // the joints, and for a grid over the picture the chance that a person is there
@@ -215,7 +217,7 @@ async function look() {
       if (tag?.on && (!cov || cov.all > .8) && wear) learnTag(wear);
       if (room()) {
         const flat = v ? v.map((q, i) => [Fuse.wrap(Sense.az(q) - az) * 1000, -Sense.el(q) * 1000, c[i]]) : k; // the body as seen with a level phone
-        const r = brain.see(now, { raw: v ? az : null, d: track.d, col, face: Fuse.facing(flat), like: likes(wear) }, R.frame, R.list, new Set(R.list.map(q => q.id))); track.who = r.id; track.sure = r.p;
+        const like = likes(wear), r = brain.see(now, { raw: v ? az : null, d: track.d, col, face: Fuse.facing(flat), like }, R.frame, R.list, new Set(R.list.map(q => q.id))); track.who = r.id || (same && o.who && r.best === o.who && r.p > .4 && !(like?.[o.who] < -.5) ? o.who : null); track.sure = r.p; // one doubtful picture does not take the name away, other clothes do
       }
       lost = 0; lastBody = now; if (!crop.x && !crop.y) cropK = clamp(cropK * (1 + (p.t / GRAB / .26 - 1) * .3), .14, 1); // zoom the detector in on far players: aim for a torso of a quarter of the crop
     } else if (tap) missTap(); else missed(now, see, crop, A, F, !a.out);
@@ -482,7 +484,7 @@ function drawRadar(now) {
 
 /* ---------- play ---------- */
 function reset(src, secs) {
-  source = src; playing = true; book.clear(); only = tap = tapFx = other = note = null; hunt = []; $('free').hidden = true; for (const f of figs) f.foe = null; left = secs; gun = 1; ammo = GUNS.map(g => g.mag); person = track = null; votes = {}; cropK = 1; lost = seen = 0; every = 80;
+  source = src; playing = true; book.clear(); only = tap = tapFx = other = note = null; hunt = []; $('free').hidden = true; for (const f of figs) f.foe = null; left = secs; Walls.clear(); gun = 1; ammo = GUNS.map(g => g.mag); person = track = null; votes = {}; cropK = 1; lost = seen = 0; every = 80;
   marks = []; shots = []; bits = []; splats = []; holes = []; for (const n of thrown) guns?.fx?.drop(n); thrown = []; arm = flare = dirt = null; quake = tilt = 0; tone = [1, .86, .88]; guns?.dropNade?.(); Snd.hush(); nades = { g: 1, s: 1 }; banner = null; empty = false; slow.n = slow.t = 0; slow.fx = .016;
   holding = false; reloadUntil = nextShot = recoil = recoilX = kick = shake = punch = 0; shotAt = -1e9; setScope(false);
   stats = { shots: 0, hits: 0, heads: 0, kills: 0 }; guns?.light(.6); $('hud').classList.remove('dead'); $('hud').classList.toggle('team', room()); drawNades(); $('life').hidden = !room(); $('radar').hidden = true; $('lifeBar').style.width = '100%'; $('lifeNum').textContent = '100'; $('life').classList.remove('low');
@@ -608,7 +610,7 @@ function where(n) { // the spot on the ground, on the screen now; m = px per met
 function drawNades() { for (const [id, k] of [['frag', 'g'], ['smoke', 's']]) $(id).disabled = $(id).hidden = !nades[k]; }
 function toss(type) { // pull the pin; the arm swings and lets go a moment later
   const t = performance.now(); if (!playing || dead || arm || !nades[type] || (room() && t < R.free)) return; nades[type] = 0; drawNades(); holding = false; if (scoped) setScope(false); reloadUntil = 0; drawAmmo();
-  arm = { type, t }; nextShot = Math.max(nextShot, t + 960); guns?.throwNade(type, t); Snd.play('pin', .9, 1, .17); Snd.play('throw', .8, 1, .36); buzz([0, 190, 22, 200, 35]);
+  if (source === 'cam') lookWalls(t, true); arm = { type, t }; nextShot = Math.max(nextShot, t + 960); guns?.throwNade(type, t); Snd.play('pin', .9, 1, .17); Snd.play('throw', .8, 1, .36); buzz([0, 190, 22, 200, 35]);
 }
 function launch(type, t) {
   const p = person && t - person.at < 900 && Math.abs(person.ms[0] - W / 2) < Math.max(70, person.t * 1.6) ? person : null, n = { type, t, bang: t + FUSE[type], own: true, who: Net.me, from: [W * .55, H * .62], az: null, sh: false, rot: rnd(0, 6), hit: 0 };
@@ -616,9 +618,17 @@ function launch(type, t) {
   else { // as far as the player in the crosshair, else where the phone points at the ground, else 9 m
     const A = Sense.axes(t), e = A ? Sense.el(A.f) : 0, raw = Sense.heading(t) ?? (A ? Sense.az(A.f[2] < 0 ? A.u : A.u.map(v => -v)) : null), s = room() ? brain.shared(raw, R.frame).az : null;
     n.d = clamp(p ? p.d : e < -.12 ? 1.4 / Math.tan(-e) : 9, 2, 20); n.az = s ?? raw; n.sh = s != null;
+    const wall = raw == null ? Infinity : Math.max(Walls.ahead(raw), p ? p.d + .5 : 0); if (wall < 8 && wall < n.d + .35) { n.wall = wall; n.d = clamp(wall - .7 - rnd(0, .4), .7, 20); } // it bounces off the wall and comes to rest in front of it
     if (room()) { R.g.push([Date.now(), type === 's' ? 1 : 0, s == null ? null : Math.round(s * 1000), Math.round(n.d * 100), Math.round(t)]); R.g = R.g.slice(-2); Net.set({ g: R.g }); }
   }
   if (guns?.fx?.ready) n.start = guns.fx.at(eyeView(), W * .55, H * .58, .55); thrown.push(n); if (!ammo[gun]) setTimeout(() => playing && !ammo[gun] && reload(), 480);
+}
+/* The walls around: measured when something is thrown, and again now and then while it flies, burns or smokes. */
+function lookWalls(t, now) {
+  if (!Walls.ready || Walls.busy || source !== 'cam' || !Sense.on || (!now && t - Walls.last < (thrown.some(n => t < n.bang + (n.type === 's' ? FOG_MS : 4500)) ? 650 : 2600) * (every > 200 ? 2 : 1))) return;
+  Walls.look(cam, focal * Math.max(cam.videoWidth, cam.videoHeight), Sense.axes(picTime())).then(() => {
+    if (person && track?.v) Walls.beyond(Sense.az(track.v[5].map((e, i) => e + track.v[6][i])), track.d + .4); for (const n of thrown) if (n.own) Walls.beyond(ownAz(n), n.d + .5); // what I see, and what I threw where I was looking, is not behind a wall
+    for (const n of thrown) if (!n.own) { const a = ownAz(n); n.shut = a != null && Walls.ahead(a, .05) < n.d * .85 - 1; } }); // shut: a wall stands between it and me
 }
 function eyeView() { // the camera of the 3D world: the same picture as the video or the drawn range
   if (source === 'demo') { const z = zoom * (1 + punch), u = clamp(H / 640, .8, 1.5) * z; return { W, H, F: 543 * u, cx: W / 2 + panX * z + sx, cy: H / 2 + (panY - 40) * z + sy, eye: 1.142, A: null }; }
@@ -644,9 +654,9 @@ function exposed(id, t) {
 const blast = m => m > 5.5 ? 0 : Math.round(clamp(120 * (1 - (m - 1) / 4.5), 0, 110)); // damage at m metres: deadly up to 1.7 m, nothing beyond 5.5 m
 function bang(n, t) {
   const s = where(n), m = n.demo ? n.d * 5 : n.az == null && !n.own ? 8 : n.d, late = m / 343; // sound needs time to arrive
-  if (n.type === 's') { Snd.play('gas', clamp(1.15 - m / 16, .18, 1), 1, late); return; }
-  const k = clamp(1.25 - m / 15, .12, 1.1), w = clamp(1.3 - m / 15, .2, 1); Snd.play('boom', w, 1, late); Snd.play('boomfar', .35 + .6 * (1 - w), 1, late); if (m < 7) Snd.daze(1 - m / 7);
-  quake = Math.max(quake, k); punch = Math.min(.09, punch + .06 * k); buzz(m < 6 ? [280, 30, 200, 40, 130, 50, 90, 60, 60, 70, 40] : m < 12 ? [190, 40, 110, 50, 60] : [90, 40, 40]); flare = { t, k: clamp(1.2 - m / 12, .1, 1), at: s ? [s.x, s.y - s.m * .6] : null }; if (m < 7.5) dirt = { t, k: 1 - m / 7.5, seed: Math.random() * 99 };
+  const dull = n.shut ? .45 : 1; if (n.type === 's') { Snd.play('gas', clamp(1.15 - m / 16, .18, 1) * dull, 1, late); return; } // behind a wall it is only heard, and less loud
+  const k = clamp(1.25 - m / 15, .12, 1.1) * dull, w = clamp(1.3 - m / 15, .2, 1); Snd.play('boom', w * dull, 1, late); Snd.play('boomfar', .35 + .6 * (1 - w), 1, late); if (m < 7 && !n.shut) Snd.daze(1 - m / 7);
+  quake = Math.max(quake, k); punch = Math.min(.09, punch + .06 * k); buzz(m < 6 ? [280, 30, 200, 40, 130, 50, 90, 60, 60, 70, 40] : m < 12 ? [190, 40, 110, 50, 60] : [90, 40, 40]); if (!n.shut) flare = { t, k: clamp(1.2 - m / 12, .1, 1), at: s ? [s.x, s.y - s.m * .6] : null }; if (m < 7.5 && !n.shut) dirt = { t, k: 1 - m / 7.5, seed: Math.random() * 99 };
   if (s && guns) { const F = lensPx(); guns.boom(k, [(s.x - W / 2) / F, -(s.y - H / 2) / F, -1]); }
   if (s && !guns?.fx?.ready) { const k = clamp(s.m * 2.4 / 100, .5, 3.2), at = [s.x, s.y - s.m * .5]; burst(at, k, { star: 260, puffs: 16, sparks: 34, chips: 26, size: 52, last: 1.5, pv: 260, color: '#5d4f4c', chip: '#3a2d2c' }); burst(at, k * .7, { star: 150, puffs: 10, sparks: 0, chips: 0, size: 44, last: .5, pv: 200, color: '#ff9a3c' }); }
   if (!n.own) return; const got = [], p = person, inSight = () => s && p ? Math.hypot((p.mh[0] - s.x) / s.m, n.d - p.d) : 99;
@@ -670,11 +680,11 @@ function drawThrown(t) {
   }
   mx.globalAlpha = 1; thrown = thrown.filter(n => { const live = t < n.bang + (n.type === 's' ? FOG_MS : 22000); if (!live) guns?.fx?.drop(n); return live; });
 }
-const probe = { p: { set() {} }, hit: 0 };
+const probe = { p: { set() {} }, hit: 0 }; let sheetOf = null; const sheetNow = () => sheetOf?.t === Walls.map.t && sheetOf.k === Walls.map.k ? sheetOf : sheetOf = Walls.sheet();
 function worldNow(t) { // what the 3D world has to draw in this frame
   if (!thrown.length) return null; const near = Math.min(...thrown.filter(n => n.pos && t > n.bang && (n.type === 's' || t < n.bang + 3000)).map(n => n.demo ? n.d * 5 : n.d)), mask = [];
   for (const [p, d] of source === 'demo' ? bodies : person?.d ? [[person, person.d]] : []) if (d < near - .7) { mask.push([p.head, p.head, p.hr * 1.1], [p.ms, p.mh, p.br], ...p.caps.map(c => [c[0], c[1], c[2]])); }
-  return { list: thrown, view: eyeView(), amb: tone, mask };
+  return { list: thrown, view: eyeView(), amb: tone, mask, walls: source === 'cam' && Walls.map && t - Walls.map.t < 6000 ? sheetNow() : null };
 }
 function miss(at, big, wall) {
   const k = big ? 1.5 : 1;
@@ -817,6 +827,7 @@ function frame(t) {
       const q = (t - shotAt - 230) / 900; if (q >= 0 && q < 1) { c = q; for (const [at, name, snd, back] of [[.14, 'dry', .6, 0], [.40, 'rackBack', .9, .5], [.64, 'rackFwd', .9, -.7]]) if (cycleP < at && q >= at) { Snd.play(name, snd); guns?.jolt(0, back, .2); if (name === 'rackBack') { if (!scoped) guns?.eject(2); Snd.play('shell', .2, .8, .4); } } cycleP = q; }
     }
     if (guns?.fx?.ready && thrown.some(n => n.type === 's' ? t > n.bang + 800 : t > n.bang && t < n.bang + 2500)) { slow.fx += (dt - slow.fx) * .05; if (slow.fx > .036) guns.fx.slow(); } else slow.fx = .016;
+    if (thrown.length && source === 'cam') lookWalls(t);
     if (arm && t >= arm.t + 520) { const a = arm; arm = null; if (!dead) launch(a.type, t); }
     if (holding && GUNS[gun].auto) shoot(t);
     const e = Math.exp(-dt * 7); recoil *= e; recoilX *= e; kick *= Math.exp(-dt * 13); shake *= Math.exp(-dt * 13); punch *= Math.exp(-dt * 11); flash = Math.max(0, flash - dt * 15);

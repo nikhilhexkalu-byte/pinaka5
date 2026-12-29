@@ -36,6 +36,8 @@ All other sounds are made in code (`sound.js`).
 
 [three.js](https://threejs.org) (MIT), [TensorFlow.js](https://www.tensorflow.org/js) (Apache-2.0), MoveNet Lightning (Google, Apache-2.0; tfjs version from `@vladmandic/human-models`, MIT), [BodyPix](https://github.com/tensorflow/tfjs-models/tree/master/body-pix) MobileNetV1 0.50 (Google, Apache-2.0; cut down to its person outline, saved here as `outline.json`).
 
+The wall model (`assets/walls.bin`) was trained for this game on about 480 panoramas from [Poly Haven](https://polyhaven.com) (CC0). It starts from MobileNetV2 as published in [timm](https://github.com/huggingface/pytorch-image-models) (`mobilenetv2_100.ra_in1k`, Apache-2.0) and learned the distances from [Depth Anything V2 Small, metric indoor](https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Indoor-Small-hf) (Apache-2.0).
+
 ## Microsoft Rocketbox: MIT License
 
 Copyright (c) 2020 Microsoft

@@ -81,10 +81,12 @@ const Mark = (() => {
       drop(e) { const i = all.indexOf(e); if (i >= 0) all.splice(i, 1); }, clear() { all.length = 0; },
       /* Is the body in this picture still the one from a moment ago, and is it a marked one?
          o: what step gave for the last picture, or null. z: { look, at, near, all }: near = close enough to be the same body, all = share of it in view.
-         A marked person keeps the mark only while the clothes fit in every picture. One weak picture is let through, two are not. */
+         A marked person keeps the mark only while the clothes fit in every picture. One weak picture is let through, two are not.
+         If only the head looks out from behind something there are no clothes to judge: then the place alone decides. */
       step(o, z, now, only) {
-        const e0 = o && z.near && o.mem && (!only || o.mem === only) ? o.mem : null, p = e0 ? fits(e0, z.look) : proof(o?.look, z.look), held = e0 && (p >= .7 || (p >= -1 && o.sure)) ? e0 : null;
-        const e = held || find(z, now, only), same = !!o && z.near && (held ? true : !e0 && !e && p > -2.5), r = { mem: e, sure: held ? p >= 1.5 : !!e, same, look: same && o.look ? mix(o.look, z.look, .1) : z.look };
+        const e0 = o && z.near && o.mem && (!only || o.mem === only) ? o.mem : null, blind = !z.look; if (e0 && !e0.look && !blind) e0.look = e0.first = z.look; // the first clear view of him
+        const p = e0 ? fits(e0, z.look) : proof(o?.look, z.look), held = e0 && (blind || p >= .7 || (p >= -1 && o.sure)) ? e0 : null;
+        const e = held || find(z, now, only), same = !!o && z.near && (held ? true : !e0 && !e && p > -2.5), r = { mem: e, sure: held ? blind ? o.sure : p >= 1.5 : !!e, same, look: same && o.look ? mix(o.look, z.look, .1) : z.look };
         if (e) { const q = held ? p : fits(e, z.look); if (z.look && z.all > .7) { if (held && e.n < 7 && q > .7) { e.first = mix(e.first, z.look); e.n++; } if (q > 2 || (held && e.n < 7)) e.look = mix(e.look, z.look, .05); } e.at = z.at; e.t = now; } // the light changes slowly
         return r;
       }
