@@ -78,7 +78,7 @@ Loot.guns = GUNS; let kit = Loot.kit(), field = null, wallN = 0, gather = null, 
 const cam = $('cam'), demo = $('demo'), dx = demo.getContext('2d'), mid = $('mid'), mx = mid.getContext('2d'), fx = $('fx'), cx = fx.getContext('2d');
 const grab = document.createElement('canvas'); grab.width = grab.height = GRAB;
 const gx = grab.getContext('2d', { willReadFrequently: true });
-let guns = null, icons = [], gear = null, world = null;
+let guns = null, icons = [], gear = null, world = null, flatOnly = false;
 function size() {
   W = innerWidth; H = innerHeight; const r = Math.min(devicePixelRatio || 1, 2);
   demo.width = W * r; demo.height = H * r; dx.setTransform(r, 0, 0, r, 0, 0);
@@ -535,8 +535,8 @@ function follow2(t, dt) { // my place on the map, without the small jumps
   if (source === 'demo') { lean.x = lean.y = 0; return; } const [e, n] = Walk.at(t), a = turnOf(), c = Math.cos(a), s = Math.sin(a), x = e * c + n * s + lean.fx, y = n * c - e * s + lean.fy, u = Math.hypot(x - lean.x, y - lean.y) > 2 ? 1 : 1 - Math.exp(-dt * 18), ox = lean.x, oy = lean.y; lean.x += (x - lean.x) * u; lean.y += (y - lean.y) * u; moved += (Math.hypot(lean.x - ox, lean.y - oy) / Math.max(dt, .001) - moved) * .08; lean.s = Math.min(4, lean.s + Math.hypot(lean.x - ox, lean.y - oy) * .04);
 }
 function newMap(src) { // a fresh map for a match
-  if (src !== 'demo' && !(room() && Sense.synced)) { Walk.reset(); lean.fx = lean.fy = 0; lean.s = 1; } if (!room()) lean.x = lean.y = 0; wallN = 0; let seed = Math.floor(Math.random() * 1e9); if (room()) { seed = R.in * 7919; for (const q of Net.code || '') seed = Math.imul(seed ^ q.charCodeAt(0), 16777619) >>> 0; }
-  field = Loot.field(seed, src === 'demo' ? 0 : room() ? 0 : Sense.heading() ?? 0, room()); if (src === 'demo') { field.cover.length = 0; field.items.forEach((q, i) => { const a = Math.atan2(q.x, q.y) * .24, d = 5 + (Math.hypot(q.x, q.y) * .62); q.x = Math.sin(a) * d; q.y = Math.cos(a) * d; }); }
+  if (src !== 'demo' && !(room() && Sense.synced)) { Walk.reset(); lean.fx = lean.fy = 0; lean.s = 1; } if (!room()) lean.x = lean.y = 0; wallN = 0; if (flatOnly) kit.guns = GUNS.map((_, i) => i); let seed = Math.floor(Math.random() * 1e9); if (room()) { seed = R.in * 7919; for (const q of Net.code || '') seed = Math.imul(seed ^ q.charCodeAt(0), 16777619) >>> 0; }
+  field = Loot.field(seed, src === 'demo' ? 0 : room() ? 0 : Sense.heading() ?? 0, room()); if (src === 'demo') { field.cover.length = 0; const c = -panX / (543 * clamp(H / 640, .8, 1.5)) * 4.2; field.items.forEach((q, i) => { q.x = c + ((i + 1) >> 1) * .74 * (i % 2 ? 1 : -1); q.y = i % 4 < 2 ? 4.5 : 3.7; }); } // drawn range: in front of the figures, side by side
 }
 const mapDir = (e, n) => { const a = turnOf(), c = Math.cos(a), s = Math.sin(a); return [e * c + n * s, n * c - e * s]; };
 function rayAt(x, y) { // from a spot on the screen to a direction on the map
@@ -575,7 +575,7 @@ const WHY_NOT = { full: 'Bag mein jagah nahi', have: 'Yeh pehle se hai', slots: 
 function lootTick(t, dt) {
   if (!field) return; field.tick(lean, t, room() ? null : kit, gun); field.sweep(t); if (!limited() || !gear?.ready) return; for (const q of field.items) q.focus = Math.max(0, (q.focus || 0) - dt * 6);
   const blocked = dead || needS(t) || holding || arm || healUntil || (person && !coverAt([W / 2, H / 2], person.d) && onBody([W / 2, H / 2], person)); let best = null, top = 1; const v = eyeView();
-  if (!blocked) for (const q of field.items) { if (q.d > 11) continue; const near = q.d < 1.1, s = onMap(q.x, q.y, .2); if (!s && !near) continue; const o = near ? .2 * q.d : Math.hypot(s[0] - W / 2, s[1] - H / 2) / Math.max(44, .42 * v.F / s[2]); if (o < top) { top = o; best = { q, s }; } }
+  if (!blocked) for (const q of field.items) { if (q.d > 11) continue; const near = q.d < 1.1, s = onMap(q.x, q.y, .2); if (!near && (!s || coverAt(s, q.d - .5))) continue; const o = near ? .2 * q.d : Math.hypot(s[0] - W / 2, s[1] - H / 2) / Math.max(44, .42 * v.F / s[2]); if (o < top) { top = o; best = { q, s }; } }
   if (!best) { if (gather && (gather.p -= dt * 2) <= 0) gather = null; return; } const { q, s } = best; q.focus = Math.min(1, q.focus + dt * 12); if (gather?.q !== q) gather = { q, p: 0, t }; gather.s = s; gather.seen = t;
   const can = gather.can = Loot.take(kit, q.type, gun); if (!can.ok) { gather.p = 0; swapFor = can.why === 'slots' ? q : null; if (t - gather.t > 350) hint(WHY_NOT[can.why], 400); return; }
   gather.p += dt * 1000 / (q.d < 1.3 ? 300 : 380 + 175 * q.d); if (gather.p >= 1) pocket(q, t);
@@ -589,7 +589,7 @@ function swapGun(q, t) { // the big gun in hand goes down, the other one comes u
   const old = gun || kit.guns.find(i => i); if (!old || !/^g/.test(q.type)) return; kit.guns = kit.guns.filter(i => i !== old); kit.spare[old] = 0; const a = facing() ?? 0; field.items.push({ key: -Math.floor(t) - 1, slot: -1, gen: 0, type: 'g' + old, x: q.x, y: q.y, r: q.r, born: t, d: q.d }); if (gun === old) gun = 0; reloadUntil = 0; pocket(q, t); void a;
 }
 function tapLoot(x, y, t) { // was the finger on a thing on the ground?
-  if (!field || !gear?.ready || !limited()) return false; let best = null, top = 1; const F = eyeView().F; for (const q of field.items) { if (q.d > 10) continue; const s = onMap(q.x, q.y, .25); if (!s) continue; const o = Math.hypot(s[0] - x, s[1] - y) / Math.max(40, .5 * F / s[2]); if (o < top) { top = o; best = q; } }
+  if (!field || !gear?.ready || !limited()) return false; let best = null, top = 1; const F = eyeView().F; for (const q of field.items) { if (q.d > 10) continue; const s = onMap(q.x, q.y, .25); if (!s || coverAt(s, q.d - .5)) continue; const o = Math.hypot(s[0] - x, s[1] - y) / Math.max(40, .5 * F / s[2]); if (o < top) { top = o; best = q; } }
   if (!best) return false; const c = Loot.take(kit, best.type, gun); if (c.ok) { if (best.d < 6) pocket(best, t); else hint('Thoda paas jao', 1200); } else if (c.why === 'slots' && best.d < 6) swapGun(best, t); else hint(WHY_NOT[c.why], 1400); return true;
 }
 function heal(t) { // a medkit takes two seconds, and shooting stops it
@@ -653,7 +653,8 @@ function drawBoard() {
   $('board').replaceChildren(...(room() || set.mode === 'practice' ? [] : foes).map(f => { const d = document.createElement('div'); d.className = 'foe' + (f.hp <= 0 ? ' out' : ''); d.style.setProperty('--c', f.css); d.setAttribute('aria-label', f.name);
     const i = document.createElement('i'), b = document.createElement('b'); b.style.width = Math.max(0, f.hp) / HP * 100 + '%'; i.append(b); d.append(i); return d; }));
 }
-const rounds = i => ammo[i] + (limited() ? kit.spare[i] : 1e4), limited = () => !world || !world.failed; // without the 3D world there is nothing to find, so nothing may run out
+const rounds = i => ammo[i] + (limited() ? kit.spare[i] : 1e4), limited = () => !flatOnly; // without the 3D world there is nothing to find: then all guns are there and nothing runs out
+const noWorld = e => { console.warn('world', e); flatOnly = true; if (playing) { kit.guns = GUNS.map((_, i) => i); drawGuns(); } };
 function drawGuns() { // one button: the gun in hand. A tap takes the other one; with more than two guns it opens the rack
   const make = (i, act) => { const b = document.createElement('button'), n = document.createElement('span'); b.setAttribute('aria-label', GUNS[i].name); if (icons[i]) { const m = new Image(); m.src = icons[i]; m.alt = ''; m.draggable = false; b.append(m); } else b.append(GUNS[i].name); if (i !== gun) { n.className = 'n'; n.textContent = limited() ? rounds(i) : ''; b.append(n); } b.classList.toggle('dry', !rounds(i)); b.onclick = act; hap(b); return b; };
   const others = kit.guns.filter(i => i !== gun), rack = document.createElement('div'), b = make(gun, () => { if (others.length < 2) { if (others.length) pick(others[0]); else hint('Doosri gun map par dhoondo'); } else if (rack.childElementCount) rack.replaceChildren(); else { rack.replaceChildren(...others.map(i => make(i, () => pick(i)))); clearTimeout(rackOff); rackOff = setTimeout(() => rack.replaceChildren(), 4000); } }); b.id = 'gunBtn'; rack.id = 'rack'; $('guns').replaceChildren(rack, b);
@@ -1030,9 +1031,9 @@ Snd.load('assets/', ART, ['boom', 'boomfar', 'pin', 'throw', 'hit0', 'hit1', 'hi
 lib('https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js').then(() => Promise.race([document.fonts?.load('600 44px "Saira Condensed"').catch(() => {}), new Promise(ok => setTimeout(ok, 1200))])).then(async () => {
   const g = makeGuns($('gun'), still), look = () => { icons = g.icons(); g.pics = icons; if (playing) drawGuns(); }; g.size(W, H); icons = g.icons(); g.light(.6); guns = g; if (playing) drawGuns(); await g.load('assets/', ART); look(); slow.n = slow.t = 0;
   // the world: first what lies on the ground, because the match needs it, then smoke and fire, then the other guns for the hand
-  try { const w = makeWorld($('world'), g, still); w.size(W, H); world = w; if (slow.low) { w.low(); w.size(W, H); } const e = makeGear(w, g, still); gear = e; await e.load('assets/', ART); } catch (e) { console.warn('world', e); if (world) world.failed = !gear?.ready; else world = null; }
+  try { const w = makeWorld($('world'), g, still); w.size(W, H); world = w; if (slow.low) { w.low(); w.size(W, H); } const e = makeGear(w, g, still); gear = e; await e.load('assets/', ART); } catch (e) { if (!gear?.ready) noWorld(e); else console.warn('world', e); }
   await Promise.all([world?.load('assets/', ART).catch(e => console.warn('fx', e)), g.more('assets/', ART).then(look).catch(e => console.warn('guns', e))]); if (slow.low) world?.slow();
-}).catch(e => { console.warn('gun', e); });
+}).catch(e => { console.warn('gun', e); if (!gear?.ready) noWorld(e); });
 
 /* ---------- controls ---------- */
 const say = t => { $('msg').textContent = t; $('msg').hidden = !t; if (t) $('msg').scrollIntoView({ block: 'nearest' }); };

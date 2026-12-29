@@ -7,7 +7,8 @@
    World axes: x = east, y = up, z = south, metres; ground at y = 0, the phone at (0, eye, 0). East and north are those of the
    phone's own direction sensor, which game.js hands over with every frame. */
 function makeWorld(canvas, K, still) {
-  const T = THREE, r = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' }), real = K.real, warmth = new T.PMREMGenerator(r).fromScene(K.room, .02).texture; let ratio = Math.min(devicePixelRatio || 1, 2);
+  const T = THREE, r = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' }), real = K.real, warmth = new T.PMREMGenerator(r).fromScene(K.room, .02).texture; let ratio = Math.min(devicePixelRatio || 1, 1.6); // no sharper than the camera picture behind it
+ 
   r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1; r.autoClear = false; r.setClearColor(0, 0);
   const V = (x, y, z) => new T.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), step = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, lerp = (a, b, u) => a + (b - a) * u;
   const solid = new T.Scene(), soft = new T.Scene(), hot = new T.Scene(), full = new T.Scene(), cam = new T.PerspectiveCamera(60, 1, .05, 120), flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), inv = new T.Matrix4();

@@ -30,8 +30,12 @@ function makeGear(world, K, still) {
 
   /* ---------- load ---------- */
   async function load(base, v) {
-    const G = await K.getGear(base, v); geo = G.geo; [mats.lot, mats.wal] = await Promise.all([G.sheet('lot', { envMapIntensity: .8 }), G.sheet('wal', { envMapIntensity: .5 })]); mats.wal.metalness = .85; for (const m of [mats.lot, mats.wal]) world.renderer.initTexture?.(m.map);
-    ready = 1; mats.man = await G.sheet('man', { envMapIntensity: .45, metalness: .6 }); world.renderer.initTexture?.(mats.man.map); makeMan(G.head.man); ready = 2;
+    const G = await K.getGear(base, v); geo = G.geo; [mats.lot, mats.wal] = await Promise.all([G.sheet('lot', { envMapIntensity: .8 }), G.sheet('wal', { envMapIntensity: .5 })]); mats.wal.metalness = .85; upload(mats.lot); upload(mats.wal); ready = 1; warm();
+    mats.man = await G.sheet('man', { envMapIntensity: .45, metalness: .6 }); upload(mats.man); makeMan(G.head.man); warm(); ready = 2;
+  }
+  const upload = m => { for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) world.renderer.initTexture?.(m[k]); };
+  function warm() { // hand every shader to the graphics chip now, so that nothing stutters when the first soldier or wall appears
+    try { if (!items.size && !covers.size) { showItems([{ key: 'w1', type: 'med', x: 0, y: 5, r: 0, born: 0, d: 5 }, { key: 'w2', type: 'frag', x: 1, y: 5, r: 0, born: 0, d: 5 }], 1000, 800); showCover([{ key: 'w3', kind: 'sand', x: 0, y: 6, r: 0, d: 6 }, { key: 'w4', kind: 'barrel', x: 2, y: 6, r: 0, d: 6 }], 1000); } world.renderer.compile(stage, world.cam); showItems([], 0, 1); showCover([], 0); } catch (e) { console.warn('warm', e); }
   }
   const forms = {}, form = n => forms[n] ||= geo(n); // every shape is unpacked once
 
@@ -43,7 +47,7 @@ function makeGear(world, K, still) {
     else if (q.type === 'wall') for (const [x, y, z, a] of [[0, 0, -.13, .1], [.03, 0, .15, -.12], [-.02, .14, .01, .3]]) { const o = add('w.sack', mats.wal); o.position.set(x, y, z); o.rotation.y = a; o.scale.setScalar(.8); }
     else { const n = K.real[q.type === 'smoke' ? 'can' : 'frag'].g.clone(true); n.visible = true; n.traverse(o => { o.visible = true; o.castShadow = false; }); n.scale.setScalar(1.9); n.position.y = .13; body.add(n); r = .32; }
     const s = new T.Mesh(lie, flat(world.shade)); s.position.y = .004; s.scale.set(r * (/^g/.test(q.type) ? .42 : 1.15), 1, r * 1.15); s.renderOrder = -2; g.add(s);
-    const map = iconOf(q.type), i = new T.Sprite(new T.SpriteMaterial({ map: map || undefined, transparent: true, depthWrite: false, toneMapped: false, sizeAttenuation: false })); i.renderOrder = 5; i.visible = !!map; g.add(i); g.position.set(q.x, 0, -q.y); body.rotation.y = q.r; s.rotation.y = q.r; place.add(g); return { g, body, icon: i, shade: s, top: /^g/.test(q.type) ? .34 : q.type === 'bag3' ? .88 : q.type === 'wall' ? .55 : .70, wide: /^g/.test(q.type) };
+    const map = iconOf(q.type), i = new T.Sprite(new T.SpriteMaterial({ map: map || null, transparent: true, depthWrite: false, toneMapped: false, sizeAttenuation: false })); i.renderOrder = 5; i.visible = !!map; g.add(i); g.position.set(q.x, 0, -q.y); body.rotation.y = q.r; s.rotation.y = q.r; place.add(g); return { g, body, icon: i, shade: s, top: /^g/.test(q.type) ? .34 : q.type === 'bag3' ? .88 : q.type === 'wall' ? .55 : .70, wide: /^g/.test(q.type) };
   }
   function showItems(list, t, F) { // F: focal length of the view in px
     const live = new Set(); for (const q of list) {
