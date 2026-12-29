@@ -2,7 +2,8 @@
 /* Where does the floor end, and what stands there? A small model that was trained for this game looks at one camera picture. It also gets
    from the direction sensor how far below the horizon every pixel looks, so it knows where an empty floor would be, and only has to say
    what sticks out of it. People are not walls: it was taught to look past them. Used while a grenade or smoke is about, not all the time.
-   The map stays fixed in the world while the phone turns. World axes here: x = east, y = up, z = south, metres, the phone at (0, EYE, 0). */
+   It also tells walk.js roughly how far away everything is. The map stays fixed in the world while the phone turns.
+   World axes here: x = east, y = up, z = south, metres, the phone at (0, eye, 0). */
 const Walls = (() => {
   const EYE = 1.4, SHORT = 128, LONG = 224; let W = null, plan = null, map = null, busy = false, last = -1e9;
   const pic = document.createElement('canvas'), g = pic.getContext('2d', { willReadFrequently: true });
@@ -28,18 +29,18 @@ const Walls = (() => {
     return o[o.length - 1];
   }
   async function run(x, p) { const q = tf.tidy(() => net(x, p)), a = await q.data(); tf.dispose([q, x, p]); return a; }
-  /* One look: video, focal length F in its pixels, axes A of the phone when the picture was taken (east, north, up). */
-  async function look(video, F, A) {
+  /* One look: video, focal length F in its pixels, axes A of the phone when the picture was taken (east, north, up), its place p (east, north, height). */
+  async function look(video, F, A, p = [0, 0, EYE]) {
     if (!plan || busy || !A || !video.videoWidth) return map; busy = true; last = performance.now();
     try {
       const vw = video.videoWidth, vh = video.videoHeight, tall = vh >= vw, w = tall ? SHORT : LONG, h = tall ? LONG : SHORT, k = Math.max(vw / w, vh / h) , d = new Float32Array(w * h); pic.width = w; pic.height = h; // k: video pixels per pixel of the small picture
       g.fillStyle = '#777'; g.fillRect(0, 0, w, h); g.drawImage(video, (w - vw / k) / 2, (h - vh / k) / 2, vw / k, vh / k); const f = F / k;
       for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) d[i] = -(A.f[2] + A.r[2] * (x + .5 - w / 2) / f - A.u[2] * (y + .5 - h / 2) / f);
       const img = tf.tidy(() => tf.expandDims(tf.sub(tf.div(tf.browser.fromPixels(g.getImageData(0, 0, w, h)), 127.5), 1), 0)), u = await run(img, tf.tensor4d(d, [1, h, w, 1]));
-      return map = { u, w: w / 4, h: h / 4, f: f / 4, A, t: last, k: 1 };
+      return map = { u, w: w / 4, h: h / 4, f: f / 4, A, p, eye: p[2], t: last, k: 1 };
     } catch (e) { console.warn('walls', e); return map; } finally { busy = false; }
   }
-  const spot = (m, i, j) => { const z = EYE / Math.max(.02, m.u[j * m.w + i]) * m.k, x = (i + .5 - m.w / 2) / m.f, y = (j + .5 - m.h / 2) / m.f, a = m.A; return [(a.f[0] + a.r[0] * x - a.u[0] * y) * z, EYE + (a.f[2] + a.r[2] * x - a.u[2] * y) * z, -(a.f[1] + a.r[1] * x - a.u[1] * y) * z]; }; // where a cell of the map lies in the world
+  const spot = (m, i, j) => { const z = m.eye / Math.max(.02, m.u[j * m.w + i]) * m.k, x = (i + .5 - m.w / 2) / m.f, y = (j + .5 - m.h / 2) / m.f, a = m.A; return [(a.f[0] + a.r[0] * x - a.u[0] * y) * z, m.eye + (a.f[2] + a.r[2] * x - a.u[2] * y) * z, -(a.f[1] + a.r[1] * x - a.u[1] * y) * z]; }; // where a cell of the map lies in the world
   /* How far is the first thing in the way at bearing az, on the level a thrown grenade flies? Infinity if the way is free or not in the picture. */
   function ahead(az, wide = .06) {
     const m = map; if (!m || performance.now() - m.t > 4000) return Infinity; const l = [];
@@ -53,7 +54,7 @@ const Walls = (() => {
      nothing vanishes just because the measuring is not exact. */
   function sheet(m = map) {
     const w = m.w + 2, h = m.h + 2, o = new Float32Array(w * h * 3); let n = 0;
-    for (let j = -1; j <= m.h; j++) for (let i = -1; i <= m.w; i++) { const [x, y, z] = spot(m, Math.max(0, Math.min(m.w - 1, i)), Math.max(0, Math.min(m.h - 1, j))), I = i < 0 ? -m.w * .2 : i === m.w ? m.w * 1.2 : i + .5, J = j < 0 ? -m.h * .2 : j === m.h ? m.h * 1.2 : j + .5, d = Math.hypot(x, y - EYE, z), k = d * 1.13 + .3, a = m.A, X = (I - m.w / 2) / m.f, Y = (J - m.h / 2) / m.f, v = [a.f[0] + a.r[0] * X - a.u[0] * Y, a.f[2] + a.r[2] * X - a.u[2] * Y, -(a.f[1] + a.r[1] * X - a.u[1] * Y)], l = Math.hypot(...v); o[n++] = v[0] / l * k; o[n++] = EYE + v[1] / l * k; o[n++] = v[2] / l * k; }
+    for (let j = -1; j <= m.h; j++) for (let i = -1; i <= m.w; i++) { const [x, y, z] = spot(m, Math.max(0, Math.min(m.w - 1, i)), Math.max(0, Math.min(m.h - 1, j))), I = i < 0 ? -m.w * .2 : i === m.w ? m.w * 1.2 : i + .5, J = j < 0 ? -m.h * .2 : j === m.h ? m.h * 1.2 : j + .5, d = Math.hypot(x, y - m.eye, z), k = d * 1.13 + .3, a = m.A, X = (I - m.w / 2) / m.f, Y = (J - m.h / 2) / m.f, v = [a.f[0] + a.r[0] * X - a.u[0] * Y, a.f[2] + a.r[2] * X - a.u[2] * Y, -(a.f[1] + a.r[1] * X - a.u[1] * Y)], l = Math.hypot(...v); o[n++] = v[0] / l * k; o[n++] = m.eye + v[1] / l * k; o[n++] = v[2] / l * k; }
     return { points: o, w, h, t: m.t, k: m.k };
   }
   return { fetch: load, start, look, ahead, beyond, sheet, get ready() { return !!plan; }, get map() { return map; }, get last() { return last; }, get busy() { return busy; }, clear() { map = null; }, EYE };

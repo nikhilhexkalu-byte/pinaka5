@@ -11,6 +11,8 @@ const Sense = (() => {
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], az = v => atan2(v[0], v[1]), el = v => asin(max(-1, min(1, v[2])));
   const angle = () => (screen.orientation?.angle ?? window.orientation ?? 0) * DEG;
   const frameOf = q => { const a = angle(), c = cos(a), s = sin(a); return { f: turn(q, [0, 0, -1]), r: turn(q, [c, -s, 0]), u: turn(q, [s, c, 0]) }; }; // camera forward, screen right, screen up
+  // The sensor slowly loses its zero direction. walk.js sees that in the picture; here it is taken out again, for everybody who asks for a direction
+  const drift = q => { const b = Walk.bias; if (!b) return q; const c = cos(b / 2), s = -sin(b / 2), [w, x, y, z] = q; return [c * w - s * z, c * x - s * y, c * y + s * x, c * z + s * w]; };
   function at(t) {
     const n = hist.length; if (!n) return null; if (t >= hist[n - 1].t) return hist[n - 1].q; let i = n - 1; while (i > 0 && hist[i - 1].t > t) i--; if (!i) return hist[0].q;
     const a = hist[i - 1], b = hist[i], u = (t - a.t) / (b.t - a.t || 1), sg = a.q[0] * b.q[0] + a.q[1] * b.q[1] + a.q[2] * b.q[2] + a.q[3] * b.q[3] < 0 ? -1 : 1, q = a.q.map((v, j) => v * (1 - u) + b.q[j] * sg * u), l = hypot(...q); return q.map(v => v / l);
@@ -19,13 +21,18 @@ const Sense = (() => {
   function rel(e) {
     if (e.alpha == null || e.beta == null || e.gamma == null) return;
     const t = performance.now(), q = quat(e.alpha, e.beta, e.gamma); hist.push({ t, q }); if (hist.length > 90) hist.shift(); on = true;
-    if (e.webkitCompassHeading != null && e.webkitCompassAccuracy >= 0 && e.webkitCompassAccuracy < 40) { const top = turn(q, [0, 1, 0]); if (hypot(top[0], top[1]) > .6) learn(wrap(e.webkitCompassHeading * DEG - az(top))); } // iPhone
+    if (e.webkitCompassHeading != null && e.webkitCompassAccuracy >= 0 && e.webkitCompassAccuracy < 40) { const top = turn(drift(q), [0, 1, 0]); if (hypot(top[0], top[1]) > .6) learn(wrap(e.webkitCompassHeading * DEG - az(top))); } // iPhone
   }
   function abs(e) { // Android: same phone pose measured against magnetic north
-    if (e.alpha == null || !hist.length) return; const a = quat(e.alpha, e.beta, e.gamma), b = hist[hist.length - 1].q;
+    if (e.alpha == null || !hist.length) return; const a = quat(e.alpha, e.beta, e.gamma), b = drift(hist[hist.length - 1].q);
     const ax = [[0, 0, -1], [0, 1, 0]].map(v => turn(b, v)), i = hypot(ax[0][0], ax[0][1]) > hypot(ax[1][0], ax[1][1]) ? 0 : 1; learn(wrap(az(turn(a, [[0, 0, -1], [0, 1, 0]][i])) - az(ax[i])));
   }
-  const feel = e => { const a = e.accelerationIncludingGravity; if (a && a.x != null) Walk.shake(hypot(a.x, a.y, a.z), performance.now()); }; // steps, see walk.js
+  /* The motion sensor, for walk.js: steps, and how the phone gains speed (metres per second squared, east, north, up). An iPhone counts everything
+     the other way round than other phones; gravity tells which kind it is. */
+  let sign = 0; function feel(e) {
+    const g = e.accelerationIncludingGravity, a = e.acceleration, t = performance.now(), n = hist.length; if (!g || g.x == null) return; Walk.shake(hypot(g.x, g.y, g.z), t); if (!n || t - hist[n - 1].t > 100) return;
+    const q = drift(hist[n - 1].q), w = turn(q, [g.x, g.y, g.z]); sign += (Math.sign(w[2]) - sign) * .1; const s = sign < 0 ? -1 : 1, v = a && a.x != null ? turn(q, [a.x, a.y, a.z]).map(c => c * s) : [w[0] * s, w[1] * s, w[2] * s - 9.81]; if (Math.abs(sign) > .5) Walk.push(v, t);
+  }
   return {
     get on() { return on; }, get synced() { return sync != null; }, get landmark() { return lm; }, get compass() { return mag; },
     // Call it straight from a tap: iPhone only shows its question there.
@@ -36,7 +43,7 @@ const Sense = (() => {
       try { await window.DeviceMotionEvent?.requestPermission?.(); } catch {} addEventListener('devicemotion', feel, true); addEventListener('deviceorientation', rel, true); addEventListener('deviceorientationabsolute', abs, true);
       for (let i = 0; i < 12 && !on; i++) await new Promise(r => setTimeout(r, 100)); return on;
     },
-    axes(t) { const q = on ? at(t) : null; return q && frameOf(q); },
+    axes(t) { const q = on ? at(t) : null; return q && frameOf(drift(q)); },
     heading(t = performance.now()) { const A = this.axes(t); return A && hypot(A.f[0], A.f[1]) > .2 ? az(A.f) : null; },
     ray(x, y, F, A) { const v = [0, 1, 2].map(i => A.f[i] + A.r[i] * x / F - A.u[i] * y / F), l = hypot(...v); return v.map(c => c / l); }, // screen point (from the centre, y down) to a direction in the world
     proj(v, F, A) { const d = dot(v, A.f); return d > .05 ? [F * dot(v, A.r) / d, -F * dot(v, A.u) / d] : null; }, // and back

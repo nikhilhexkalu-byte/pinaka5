@@ -74,7 +74,7 @@ let recoil = 0, recoilX = 0, kick = 0, shake = 0, sx = 0, sy = 0, punch = 0, fla
 let marks = [], shots = [], bits = [], splats = [], holes = [], props = [], banner = null, thrown = [], arm = null, quake = 0, tilt = 0, flare = null, dirt = null, bodies = [], tone = [1, .86, .88];
 let only = null, tap = null, tapFx = null, other = null, note = null, tag = null, hunt = []; const book = Mark.book(); // only: the one person chosen by a tap. other: somebody in the crosshair who is not that person. tag: whose clothes the lobby is learning
 const room = () => set.mode === 'room', viewing = () => playing || lobby;
-Loot.guns = GUNS; let kit = Loot.kit(), field = null, wallN = 0, gather = null, healUntil = 0, inbound = [], moved = 0; const my = { hp: HP, back: 0, outs: 0 }, enemy = { next: 0, seen: 0, left: 0, fire: 0 }, lean = { x: 0, y: 0, s: .5, fx: 0, fy: 0 }; // kit: what I carry. field: the map (loot.js). my: my health when I play alone. lean: my place on the map
+Loot.guns = GUNS; let kit = Loot.kit(), field = null, wallN = 0, gather = null, healUntil = 0, inbound = [], moved = 0; const my = { hp: HP, back: 0, outs: 0 }, enemy = { next: 0, seen: 0, left: 0, fire: 0 }, lean = { x: 0, y: 0, h: 1.4, s: .5, fx: 0, fy: 0 }; // kit: what I carry. field: the map (loot.js). my: my health when I play alone. lean: my place on the map, h: how high the phone is
 const cam = $('cam'), demo = $('demo'), dx = demo.getContext('2d'), mid = $('mid'), mx = mid.getContext('2d'), fx = $('fx'), cx = fx.getContext('2d');
 const grab = document.createElement('canvas'); grab.width = grab.height = GRAB;
 const gx = grab.getContext('2d', { willReadFrequently: true });
@@ -175,10 +175,11 @@ async function infer(img, lum = 128) { // the joints, and for a grid over the pi
 }
 // When was the picture now on screen taken? Needed to pair it with the right sensor reading.
 let taken = 0; const onPic = (now, m) => { const c = m.captureTime ?? (m.presentationTime ?? now) - 45, t = performance.now(); taken = c > t - 400 && c <= t ? c : t - 60; if (stream) cam.requestVideoFrameCallback(onPic); };
-const picTime = () => { const t = performance.now(); return taken > t - 400 ? taken : t - 60; };
+let late = clamp(Number(keep.get('rang-strike-late')) || 0, -90, 90), timed = 0, tuned = 0; // late: by how many ms this phone tells the time of its pictures wrong. walk.js measures it, and the lens. timed, tuned: how often
+const picTime = () => { const t = performance.now(); return Math.min(t, (taken > t - 400 ? taken : t - 60) + late); }, axesAt = (t = picTime()) => { const A = Sense.axes(t); return A && Walk.fix(A); }; // axesAt: how the phone was turned, with the small correction from the picture
 // While the phone turns, how far a person slides across the picture, divided by the turn, is the focal length. So every phone measures its own lens.
 function learnFocal(p, A, t, long) {
-  if (!A) return; if (trail.length && t - trail[trail.length - 1].t > 320) trail = []; trail.push({ p, A, t }); while (t - trail[0].t > 240) trail.shift(); const b = trail[0]; if (t - b.t < 90) return;
+  if (!A || tuned > 1) return; if (trail.length && t - trail[trail.length - 1].t > 320) trail = []; trail.push({ p, A, t }); while (t - trail[0].t > 240) trail.shift(); const b = trail[0]; if (t - b.t < 90) return;
   const s = Sense.dot(b.A.f, A.r) / Sense.dot(b.A.f, A.f), F = focal * long, x = p[0] - b.p[0]; // s: the turn, seen as a slide on a picture one unit away
   if (Math.abs(s) < .1 || Math.abs(s) > .5 || Math.abs(b.p[0]) > .3 * F || Math.abs(x - F * s) > Math.abs(F * s) * .5 + 4) return; // too slow, or another person
   pans.push(x / s / (1 + (b.p[0] / F) ** 2) / long); if (pans.length > 60) pans.shift(); if (pans.length < 20) return;
@@ -195,17 +196,17 @@ function aimCrop(now, A, F, side) {
   const b = track, m = b && now - b.at < Math.max(420, every * 2.2) && (b.v && A ? Sense.proj([0, 1, 2].map(i => b.v[5][i] + b.v[6][i] + b.v[11][i] + b.v[12][i]), F, A) : b.mid); if (m && Math.abs(m[0]) < b.px * 1.3 && Math.abs(m[1]) < b.px * 2.4) return { x: m[0], y: m[1], s: clamp(b.px / .25, side * .13, side * 1.5), down: b.px * .5 }; // he stands in the crosshair: look at all of him, down to the feet
   return { x: 0, y: 0, s: side * cropK };
 }
-/* The phone is about 1.4 m above the ground and knows how steeply it looks down on his feet. That gives his distance much better than his
+/* The phone knows how high it is above the ground and how steeply it looks down on his feet. That gives his distance much better than his
    size does, as long as the feet are in view. */
 function onFeet(d, k, raw, F, A) {
   if (!d || !A) return d; const e = [15, 16].filter(i => k[i][2] > .32 && raw[i][1] < GRAB * .97 && raw[i][1] > raw[11][1]).map(i => Sense.el(Sense.ray(k[i][0], k[i][1], F, A))); if (!e.length) return d; const l = -Math.min(...e); if (l < .055) return d;
-  const g = 1.31 / Math.tan(l), r = g / d; if (r < .6 || r > 1.65) return d; const a = 1 / .13 ** 2, b = 1 / (.035 + .009 * g + (e.length < 2 ? .03 : 0)) ** 2; return Math.exp((Math.log(d) * a + Math.log(g) * b) / (a + b));
+  const g = (lean.h - .09) / Math.tan(l), r = g / d; if (r < .6 || r > 1.65) return d; const a = 1 / .13 ** 2, b = 1 / (.035 + .009 * g + (e.length < 2 ? .03 : 0)) ** 2; return Math.exp((Math.log(d) * a + Math.log(g) * b) / (a + b));
 }
 async function look() {
   if (busy || !viewing() || source !== 'cam' || cam.readyState < 2) return;
   busy = true;
   try {
-    const now = performance.now(), vw = cam.videoWidth, vh = cam.videoHeight, t = picTime(), A = Sense.axes(t), long = Math.max(vw, vh), F = focal * long, crop = aimCrop(now, A, F, Math.min(vw, vh)), s = crop.s; if (crop.down) { const u = A ? Math.hypot(A.u[2], A.r[2]) || 1 : 1; crop.x += A ? -A.r[2] / u * crop.down : 0; crop.y += (A ? A.u[2] / u : 1) * crop.down; } // down: towards the ground, also when the phone is tilted
+    const now = performance.now(), vw = cam.videoWidth, vh = cam.videoHeight, t = picTime(), A = axesAt(t), long = Math.max(vw, vh), F = focal * long, crop = aimCrop(now, A, F, Math.min(vw, vh)), s = crop.s; if (crop.down) { const u = A ? Math.hypot(A.u[2], A.r[2]) || 1 : 1; crop.x += A ? -A.r[2] / u * crop.down : 0; crop.y += (A ? A.u[2] / u : 1) * crop.down; } // down: towards the ground, also when the phone is tilted
     { const x = vw / 2 + crop.x - s / 2, y = vh / 2 + crop.y - s / 2, x0 = Math.max(0, x), y0 = Math.max(0, y), w = Math.min(vw, x + s) - x0, h = Math.min(vh, y + s) - y0, k = GRAB / s; gx.fillStyle = '#000'; gx.fillRect(0, 0, GRAB, GRAB); if (w > 2 && h > 2) gx.drawImage(cam, x0, y0, w, h, (x0 - x) * k, (y0 - y) * k, w * k, h * k); }
     if (seen) every += (clamp(now - seen, 10, 900) - every) * .2; seen = now;
     const img = gx.getImageData(0, 0, GRAB, GRAB); let R0 = 0, G0 = 0, B0 = 0, N0 = 1e-6; for (let i = 0; i < img.data.length; i += 388) { const r = img.data[i], g = img.data[i + 1], b = img.data[i + 2]; if (r + g + b < 3) continue; R0 += r; G0 += g; B0 += b; N0++; }
@@ -253,7 +254,7 @@ function missed(now, see, crop, A, F, blind) {
 // Where is that person on the screen in this very frame? The sensor carries the last detection along while the phone turns.
 function place(now) {
   if (!track || now - track.at > Math.max(450, every * 2.6)) { person = track = null; return; }
-  const vw = cam.videoWidth, vh = cam.videoHeight, Q = Math.max(W / vw, H / vh) * OVER * zoom, A = track.v && Sense.axes(picTime()), F = focal * Math.max(vw, vh) * Q;
+  const vw = cam.videoWidth, vh = cam.videoHeight, Q = Math.max(W / vw, H / vh) * OVER * zoom, A = track.v && axesAt(), F = focal * Math.max(vw, vh) * Q;
   const o = track, lag = A && o.w ? clamp((picTime() - o.tp) / 1000, 0, .32) : 0, w = lag ? o.w.map(e => e * lag) : null; o.slip = w && o.A ? [o.F * Sense.dot(w, o.A.r), -o.F * Sense.dot(w, o.A.u)] : [0, 0];
   const k = track.k.map((q, i) => { const r = A ? Sense.proj(w ? track.v[i].map((e, j) => e + w[j]) : track.v[i], F, A) : [q[0] * Q, q[1] * Q]; return r ? [r[0] + W / 2, r[1] + H / 2, track.c[i]] : [-9999, -9999, 0]; });
   person = makePerson(k, track.at); if (person) Object.assign(person, { color: track.color, who: track.who, sure: track.sure, d: track.d, self: track.self, cov: track.cov });
@@ -262,10 +263,10 @@ function place(now) {
 /* Does the camera really see the body at this spot of the screen, or is there a wall, a pillar, a car in front of it? */
 const camScale = () => Math.max(W / (cam.videoWidth || 1), H / (cam.videoHeight || 1)) * OVER * zoom;
 function toCrop(x, y) { // from the screen as it is now to the picture that was judged last
-  const o = track, Q = camScale(), A = o.A && Sense.axes(picTime()); let p = [(x - W / 2) / Q, (y - H / 2) / Q]; if (A) p = Sense.proj(Sense.ray(p[0], p[1], o.F, A), o.F, o.A); return p && [(p[0] - o.slip[0] - o.crop.x) / o.crop.s + .5, (p[1] - o.slip[1] - o.crop.y) / o.crop.s + .5];
+  const o = track, Q = camScale(), A = o.A && axesAt(); let p = [(x - W / 2) / Q, (y - H / 2) / Q]; if (A) p = Sense.proj(Sense.ray(p[0], p[1], o.F, A), o.F, o.A); return p && [(p[0] - o.slip[0] - o.crop.x) / o.crop.s + .5, (p[1] - o.slip[1] - o.crop.y) / o.crop.s + .5];
 }
 function onScreen(p, F, A0) { // from a picture taken a moment ago (camera pixels from its middle) to the screen now
-  const Q = camScale(), A = A0 && Sense.axes(picTime()), q = A ? Sense.proj(Sense.ray(p[0], p[1], F, A0), F, A) : p; return q && [q[0] * Q + W / 2, q[1] * Q + H / 2];
+  const Q = camScale(), A = A0 && axesAt(), q = A ? Sense.proj(Sense.ray(p[0], p[1], F, A0), F, A) : p; return q && [q[0] * Q + W / 2, q[1] * Q + H / 2];
 }
 const toScreen = (u, v) => onScreen([(u - .5) * track.crop.s + track.crop.x + track.slip[0], (v - .5) * track.crop.s + track.crop.y + track.slip[1]], track.F, track.A);
 function inView(at) { const o = track; if (!o) return false; if (!o.see) return true; const q = toCrop(at[0], at[1]); return !q || o.see.hit(q[0], q[1], .07 * o.px / o.crop.s); }
@@ -525,19 +526,32 @@ for (const id of ['radar', 'map']) $(id).onclick = e => { e.stopPropagation(); $
 
 /* ---------- the map: where I am, what lies around me, what stands between us ---------- */
 const turnOf = () => room() ? brain.shared(0, R.frame).az ?? 0 : 0, facing = (t = performance.now()) => { const h = source === 'demo' ? 0 : Sense.heading(t); return h == null ? null : Fuse.wrap(h + turnOf()); }; // turnOf: from this phone's own zero direction to north on the map
-const spy = document.createElement('canvas'), sp2 = spy.getContext('2d', { willReadFrequently: true }); let fedAt = 0, grey = null;
-function stride(t) { // ten times a second: a small picture of the ground for walk.js
-  if (source !== 'cam' || cam.readyState < 2 || t - fedAt < 92 || !Sense.on) return; const vw = cam.videoWidth, vh = cam.videoHeight, tp = picTime(), A = Sense.axes(tp); if (!A || !vw) return; fedAt = t;
-  const k = Walk.LONG / Math.max(vw, vh), w = Math.round(vw * k), h = Math.round(vh * k), w2 = w * 2, h2 = h * 2; if (spy.width !== w2 || spy.height !== h2) { spy.width = w2; spy.height = h2; } sp2.imageSmoothingQuality = 'high'; if (grey?.length !== w * h) grey = new Uint8Array(w * h);
-  sp2.drawImage(cam, 0, 0, w2, h2); const d = sp2.getImageData(0, 0, w2, h2).data, r = w2 * 4; for (let y = 0, i = 0; y < h; y++) for (let x = 0, j = y * 2 * r; x < w; x++, i++, j += 8) grey[i] = ((d[j] + d[j + 4] + d[j + r] + d[j + r + 4]) * 77 + (d[j + 1] + d[j + 5] + d[j + r + 1] + d[j + r + 5]) * 150 + (d[j + 2] + d[j + 6] + d[j + r + 2] + d[j + r + 6]) * 29) >> 10; // drawn twice as large and averaged: fine patterns must not flicker
-  const a = Sense.axes(tp - 50), b = Sense.axes(tp + 50); Walk.feed(grey, w, h, focal * Math.max(vw, vh) * k, A, tp, Math.acos(clamp(Sense.dot(a.f, b.f), -1, 1)) * 10);
+const spy = document.createElement('canvas'), sp2 = spy.getContext('2d', { willReadFrequently: true }); let fedAt = 0, fedPic = 0, grey = null, toil = 0, rest = 0, fine = 2, askAt = 0; // toil: ms one picture takes. rest: ms between two pictures on a slow phone. fine: how much larger than needed it is drawn
+function stride(t) { // every new picture of the camera goes to walk.js, small and grey
+  if (source !== 'cam' || cam.readyState < 2 || !Sense.on || t - fedAt < rest || (taken > t - 400 ? taken === fedPic : t - fedAt < 31)) return; const vw = cam.videoWidth, vh = cam.videoHeight, tp = picTime(), A = Sense.axes(tp); if (!A || !vw) return; fedAt = t; fedPic = taken;
+  const k = Walk.LONG / Math.max(vw, vh), w = Math.round(vw * k), h = Math.round(vh * k), z = fine, w2 = w * z, h2 = h * z, F = focal * Math.max(vw, vh) * k; if (spy.width !== w2 || spy.height !== h2) { spy.width = w2; spy.height = h2; } sp2.imageSmoothingQuality = z > 1 ? 'medium' : 'high'; if (grey?.length !== w * h) grey = new Uint8Array(w * h);
+  sp2.drawImage(cam, 0, 0, w2, h2); const d = sp2.getImageData(0, 0, w2, h2).data, r = w2 * 4; // drawn twice as large and averaged: fine patterns must not flicker
+  if (z > 1) for (let y = 0, i = 0; y < h; y++) for (let x = 0, j = y * 2 * r; x < w; x++, i++, j += 8) grey[i] = ((d[j] + d[j + 4] + d[j + r] + d[j + r + 4]) * 77 + (d[j + 1] + d[j + 5] + d[j + r + 1] + d[j + r + 5]) * 150 + (d[j + 2] + d[j + 6] + d[j + r + 2] + d[j + r + 6]) * 29) >> 10; else for (let i = 0, j = 0; i < grey.length; i++, j += 4) grey[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+  const a = Sense.axes(tp - 12), b = Sense.axes(tp + 12), D = Sense.dot, turn = [D(a.f, A.u) - D(b.f, A.u), D(b.f, A.r) - D(a.f, A.r), D(a.r, A.u) - D(b.r, A.u)].map(v => v / .024); // how fast the phone turns: up and down, sideways, rolling
+  Walk.shun = crowd(F, A, w, h); Walk.feed(grey, w, h, F, A, tp, Math.hypot(...turn), turn); toil += (performance.now() - t - toil) * .06; if (toil > 14 && fine > 1) { fine = 1; toil = 9; } rest = toil > 11 ? toil * 2.6 : 0;
+  if (t - askAt > 500) { askAt = t; const l = Walk.learned(); if (l && Math.abs(l[0]) < .4 && Math.abs(l[1]) < .15) { // every phone has its own lens and its own delay
+    late = clamp(late + l[1] * 1000 * Math.max(.3, .9 / ++timed), -90, 90); if (l[0]) focal = clamp(focal * (1 + clamp(l[0] * Math.max(.2, .9 / ++tuned), -.06, .06)), .55, 1.25); keep.set('rang-strike-late', late.toFixed(1)); keep.set('rang-strike-focal', focal.toFixed(4)); } }
 }
-function follow2(t, dt) { // my place on the map, without the small jumps
-  if (source === 'demo') { lean.x = lean.y = 0; return; } const [e, n] = Walk.at(t), a = turnOf(), c = Math.cos(a), s = Math.sin(a), x = e * c + n * s + lean.fx, y = n * c - e * s + lean.fy, u = Math.hypot(x - lean.x, y - lean.y) > 2 ? 1 : 1 - Math.exp(-dt * 18), ox = lean.x, oy = lean.y; lean.x += (x - lean.x) * u; lean.y += (y - lean.y) * u; moved += (Math.hypot(lean.x - ox, lean.y - oy) / Math.max(dt, .001) - moved) * .08; lean.s = Math.min(4, lean.s + Math.hypot(lean.x - ox, lean.y - oy) * .04);
+function crowd(F, A, w, h) { // where somebody stands in the small picture: he moves, so he says nothing about my way
+  const o = track; if (!o?.v || performance.now() - o.at > 600) return []; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; o.v.forEach((v, i) => { const p = o.c[i] > .2 && Sense.proj(v, F, A); if (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } }); if (x1 < x0) return []; const m = 3 + .12 * Math.max(x1 - x0, y1 - y0); return [[x0 - m + w / 2, y0 - m * 1.3 + h / 2, x1 + m + w / 2, y1 + m + h / 2]];
 }
+const ease = { x: 0, y: 0, h: 0, at: null }; // whoever was lost for a moment comes back with a jump; it is spread over some pictures
+function follow2(t, dt) { // my place on the map at the moment when the picture on the screen was taken, so that everything sits still in it
+  if (source === 'demo') { lean.x = lean.y = 0; lean.h = 1.4; ease.at = null; return; } const [e, n, h] = Walk.at(picTime()), a = turnOf(), c = Math.cos(a), s = Math.sin(a), x = e * c + n * s, y = n * c - e * s, o = ease.at, k = Math.exp(-dt * 5), ox = lean.x, oy = lean.y;
+  if (o) { const j = Math.hypot(x - o[0], y - o[1]); if (j > .04 + 2.6 * dt && j < 3) { ease.x += o[0] - x; ease.y += o[1] - y; } if (Math.abs(h - o[2]) > .03 + 1.8 * dt) ease.h += o[2] - h; } ease.at = [x, y, h]; ease.x *= k; ease.y *= k; ease.h *= k;
+  lean.x = x + ease.x + lean.fx; lean.y = y + ease.y + lean.fy; lean.h = clamp(h + ease.h, .25, 2.4); const m = Math.hypot(lean.x - ox, lean.y - oy); moved += (m / Math.max(dt, .001) - moved) * .08; lean.s = Math.min(4, lean.s + Math.min(m, .2) * .03);
+}
+Walk.grown = k => { // walk.js found out that everything is k times as far away as it thought: my things move along, so that in the picture they stay where they are
+  if (room()) return; const x = Walk.pos[0] + lean.fx, y = Walk.pos[1] + lean.fy, far = q => { q.x = x + (q.x - x) * k; q.y = y + (q.y - y) * k; }; for (const q of field?.items || []) far(q); for (const c of field?.cover || []) { far(c); c.moved = true; } for (const n of thrown) if (n.at) n.at = [x + (n.at[0] - x) * k, y + (n.at[1] - y) * k];
+};
 function newMap(src) { // a fresh map for a match
-  tight = 0; openAt = performance.now() + 1600; tellAt = performance.now() + 7500;
-  if (src !== 'demo' && !(room() && Sense.synced)) { Walk.reset(); lean.fx = lean.fy = 0; lean.s = 1; } if (!room()) lean.x = lean.y = 0; wallN = 0; if (flatOnly) kit.guns = GUNS.map((_, i) => i); let seed = Math.floor(Math.random() * 1e9); if (room()) { seed = R.in * 7919; for (const q of Net.code || '') seed = Math.imul(seed ^ q.charCodeAt(0), 16777619) >>> 0; }
+  tight = 0; openAt = performance.now() + 1600; tellAt = performance.now() + 7500; if (src !== 'demo' && Sense.on && keep.get('rang-strike-late') == null) setTimeout(() => playing && hint('Look around slowly', 3800), 1200); // the first time on this phone: turning teaches walk.js its lens
+  if (src !== 'demo' && !(room() && Sense.synced)) { Walk.reset(); lean.fx = lean.fy = 0; lean.s = 1; ease.at = null; ease.x = ease.y = ease.h = 0; } if (!room()) lean.x = lean.y = 0; wallN = 0; if (flatOnly) kit.guns = GUNS.map((_, i) => i); let seed = Math.floor(Math.random() * 1e9); if (room()) { seed = R.in * 7919; for (const q of Net.code || '') seed = Math.imul(seed ^ q.charCodeAt(0), 16777619) >>> 0; }
   field = Loot.field(seed, src === 'demo' ? 0 : room() ? 0 : Sense.heading() ?? 0, room()); if (src === 'demo') { field.cover.length = 0; const c = -panX / (543 * clamp(H / 640, .8, 1.5)) * 4.2; field.items.forEach((q, i) => { q.x = c + ((i + 1) >> 1) * .74 * (i % 2 ? 1 : -1); q.y = i % 4 < 2 ? 4.5 : 3.7; }); } // drawn range: in front of the figures, side by side
 }
 const mapDir = (e, n) => { const a = turnOf(), c = Math.cos(a), s = Math.sin(a); return [e * c + n * s, n * c - e * s]; };
@@ -577,7 +591,7 @@ function layWall(t) { // my own sandbags, right in front of me
 let tight = 0, openAt = 0, tellAt = Infinity; // tight: until when this counts as a small place. openAt: at the start everything waits for the first look, but not for long
 const sorted = () => !room() && source === 'cam' && Walls.ready && !!field, inShot = (az, el, F, A) => { const p = Sense.proj([Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el)], F, A), w = cam.videoWidth, h = cam.videoHeight; return !!p && Math.abs(p[0]) < w * .47 && Math.abs(p[1]) < h * .47; };
 function unsorted(t) { // is there something in view that no look has sorted yet?
-  if (!sorted()) return false; const A = Sense.axes(picTime()), F = focal * Math.max(cam.videoWidth, cam.videoHeight); return !!A && [...field.items, ...field.cover].some(q => !q.fit && !q.own && !q.dead && q.on == null && inShot(Math.atan2(q.x - lean.x, q.y - lean.y), -.12, F, A));
+  if (!sorted()) return false; const A = axesAt(), F = focal * Math.max(cam.videoWidth, cam.videoHeight); return !!A && [...field.items, ...field.cover].some(q => !q.fit && !q.own && !q.dead && q.on == null && inShot(Math.atan2(q.x - lean.x, q.y - lean.y), -.12, F, A));
 }
 function sortPlaces(A, me, t) {
   if (!sorted() || !Walls.map || !A) return; const F = focal * Math.max(cam.videoWidth, cam.videoHeight), mid = Sense.az(A.f), near = Math.min(...[-.3, -.15, 0, .15, .3].map(a => Walls.ahead(mid + a))); if (near < 5) tight = t + 45000; openAt = 0;
@@ -745,7 +759,7 @@ function missTap() { if (++tap.n > 3) { if (tapFx) Object.assign(tapFx, { ok: fa
 function pointAt(x, y) { // practice: a tap on the picture
   if (!playing || dead) return; const t = performance.now(); if (tapLoot(x, y, t) || set.mode !== 'practice') return; tapFx = { x, y, t, ok: null, end: t + 1500 };
   if (source === 'demo') { const l = bodies.filter(([p]) => p.fig && (hitPart([x, y], p) || Math.hypot(x - p.ms[0], y - p.ms[1]) < p.t)).sort((a, b) => a[1] - b[1])[0]; tapFx.ok = !!l; tapFx.end = t + 380; if (l) { const f = l[0].fig; f.foe ||= newFoe(); setOnly(only === f.foe ? null : f.foe); } return; }
-  const Q = camScale(), p = [(x - W / 2) / Q, (y - H / 2) / Q], A = Sense.axes(picTime()); tap = { p, at: p, n: 0, v: A && Sense.ray(p[0], p[1], focal * Math.max(cam.videoWidth, cam.videoHeight), A) };
+  const Q = camScale(), p = [(x - W / 2) / Q, (y - H / 2) / Q], A = axesAt(); tap = { p, at: p, n: 0, v: A && Sense.ray(p[0], p[1], focal * Math.max(cam.videoWidth, cam.videoHeight), A) };
 }
 const paintCss = () => (room() ? TEAM[R.team] : colorOf(set.mine)).css;
 function land(s, t) { // the bullet arrives, or all the pellets of a shotgun together
@@ -792,12 +806,12 @@ function fogged(az, d) { // is the line from me to a person at bearing az, d met
   const t = performance.now(); return az != null && foggy(t).some(n => { const a = ownAz(n); return a != null && seg(Fuse.spot(a, n.d), [0, 0], Fuse.spot(az, d)) < fogR(n, t) * .85; });
 }
 function fogOn(p, t) { // smoke without a known place: straight ahead where it was thrown, or around the player who threw it
-  return foggy(t).some(n => { if (n.demo || ownAz(n) != null) return false; if (n.own) { const s = where(n); return s && p.d > n.d - 2 && Math.hypot(p.ms[0] - s.x, p.ms[1] - s.y) < fogR(n, t) * s.m; } if (p.who !== n.who) return false; const A = Sense.axes(picTime()); if (A && track?.v) { n.az = Sense.az(track.v[5].map((e, i) => e + track.v[6][i])); n.d = track.d; n.sh = false; } else n.seen = { x: p.mh[0], y: p.mh[1] + p.t * 1.6, m: p.t * 2, t }; return true; });
+  return foggy(t).some(n => { if (n.demo || ownAz(n) != null) return false; if (n.own) { const s = where(n); return s && p.d > n.d - 2 && Math.hypot(p.ms[0] - s.x, p.ms[1] - s.y) < fogR(n, t) * s.m; } if (p.who !== n.who) return false; const A = axesAt(); if (A && track?.v) { n.az = Sense.az(track.v[5].map((e, i) => e + track.v[6][i])); n.d = track.d; n.sh = false; } else n.seen = { x: p.mh[0], y: p.mh[1] + p.t * 1.6, m: p.t * 2, t }; return true; });
 }
 const fogFig = (x, d, t) => source === 'demo' && foggy(t).some(n => d > n.d - .25 && Math.abs(x - n.x) < fogR(n, t) * .85 * where(n).m / zoom);
 function where(n) { // the spot on the ground, on the screen now; m = px per metre there
   if (n.demo) { const z = zoom * (1 + punch), u = clamp(H / 640, .8, 1.5) * z; return { x: W / 2 + (n.x + panX) * z + sx, y: H / 2 + (panY - 40) * z + sy + 124 / n.d * u, m: 108 / n.d * u }; }
-  const F = lens(), a = ownAz(n); if (a != null) { const A = Sense.axes(picTime()), e = -Math.atan(1.4 / n.d), r = A && Sense.proj([Math.sin(a) * Math.cos(e), Math.cos(a) * Math.cos(e), Math.sin(e)], F, A); return r ? { x: r[0] + W / 2, y: r[1] + H / 2, m: F / n.d } : null; }
+  const F = lens(), a = ownAz(n); if (a != null) { const A = axesAt(), e = -Math.atan(lean.h / n.d), r = A && Sense.proj([Math.sin(a) * Math.cos(e), Math.cos(a) * Math.cos(e), Math.sin(e)], F, A); return r ? { x: r[0] + W / 2, y: r[1] + H / 2, m: F / n.d } : null; }
   if (n.own) return { x: W / 2, y: H / 2 + F / n.d * .9, m: F / n.d }; return n.seen && performance.now() - n.seen.t < 900 ? n.seen : null;
 }
 const POUCH = { g: 'frag', s: 'smoke' }; function drawNades() { for (const id of ['frag', 'smoke', 'wall', 'med']) { const b = $(id), n = kit[id]; b.disabled = b.hidden = !n; let c = b.querySelector('.n'); if (!c) { c = document.createElement('span'); c.className = 'n'; b.append(c); } c.textContent = n; c.hidden = n < 2; } drawLife(room() ? R.hp : my.hp); }
@@ -810,7 +824,7 @@ function launch(type, t) {
   if (source === 'demo') Object.assign(n, { demo: true, x: -panX, d: p?.fig?.d || 1.3 });
   else { // as far as the player in the crosshair, else where the phone points at the ground, else 9 m
     const A = Sense.axes(t), e = A ? Sense.el(A.f) : 0, raw = Sense.heading(t) ?? (A ? Sense.az(A.f[2] < 0 ? A.u : A.u.map(v => -v)) : null), s = room() ? brain.shared(raw, R.frame).az : null;
-    n.d = clamp(p ? p.d : e < -.12 ? 1.4 / Math.tan(-e) : 9, 2, 20); n.az = s ?? raw; n.sh = s != null;
+    n.d = clamp(p ? p.d : e < -.12 ? lean.h / Math.tan(-e) : 9, 2, 20); n.az = s ?? raw; n.sh = s != null;
     const wall = raw == null ? Infinity : Math.max(Walls.ahead(raw), p ? p.d + .5 : 0); if (wall < 8 && wall < n.d + .35) { n.wall = wall; n.d = clamp(wall - .7 - rnd(0, .4), .7, 20); } // it bounces off the wall and comes to rest in front of it
     if (raw != null && field && gear?.ready) { const a = raw + turnOf(), c = Loot.block(field.cover, { x: lean.x, y: lean.y, h: .7 }, { x: Math.sin(a), y: Math.cos(a), z: 0 }, n.d + .3); if (c && c.t > .9) { n.wall = c.t; n.d = Math.max(.7, c.t - .6); } } // cover stops it as well
     if (room()) { R.g.push([Date.now(), type === 's' ? 1 : 0, s == null ? null : Math.round(s * 1000), Math.round(n.d * 100), Math.round(t)]); R.g = R.g.slice(-2); Net.set({ g: R.g }); }
@@ -818,19 +832,19 @@ function launch(type, t) {
   }
   if (world?.ready) n.start = world.at(eyeView(), W * .55, H * .58, .55); thrown.push(n); if (!ammo[gun]) setTimeout(() => playing && !ammo[gun] && reload(), 480);
 }
-/* The walls around: measured when something is thrown, and again now and then while it flies, burns or smokes; and alone, when things of the map
-   come into view for the first time (sortPlaces). */
+/* The walls around: measured when something is thrown, and again now and then while it flies, burns or smokes; alone, when things of the map
+   come into view for the first time (sortPlaces); and while he walks, because walk.js wants to know roughly how far away everything is. */
 function lookWalls(t, now) {
   if (!Walls.ready || Walls.busy || source !== 'cam' || !Sense.on) return; const slow = every > 200 ? 2 : 1, age = t - Walls.last;
-  if (!now && !(thrown.length && age >= (thrown.some(n => t < n.bang + (n.type === 's' ? FOG_MS : 4500)) ? 650 : 2600) * slow) && !(age > 700 * slow && unsorted(t)) && !(age > 3200 * slow && t < tight && sorted())) return;
-  const A = Sense.axes(picTime()), me = { x: lean.x, y: lean.y };
-  Walls.look(cam, focal * Math.max(cam.videoWidth, cam.videoHeight), A).then(() => {
+  if (!now && !(thrown.length && age >= (thrown.some(n => t < n.bang + (n.type === 's' ? FOG_MS : 4500)) ? 650 : 2600) * slow) && !(age > 700 * slow && unsorted(t)) && !(age > 3200 * slow && t < tight && sorted()) && !(age > (Walk.speed > .15 ? 1500 : 4000) * slow)) return;
+  const A = axesAt(), me = { x: lean.x, y: lean.y };
+  Walls.look(cam, focal * Math.max(cam.videoWidth, cam.videoHeight), A, Walk.at(picTime())).then(m => { Walk.hint(m);
     if (person && track?.v) Walls.beyond(Sense.az(track.v[5].map((e, i) => e + track.v[6][i])), track.d + .4); for (const n of thrown) if (n.own) Walls.beyond(ownAz(n), n.d + .5); // what I see, and what I threw where I was looking, is not behind a wall
     for (const n of thrown) if (!n.own) { const a = ownAz(n); n.shut = a != null && Walls.ahead(a, .05) < n.d * .85 - 1; } if (playing) sortPlaces(A, me, performance.now()); }); // shut: a wall stands between it and me
 }
 function eyeView() { // the camera of the 3D world: the same picture as the video or the drawn range
   if (source === 'demo') { const z = zoom * (1 + punch), u = clamp(H / 640, .8, 1.5) * z; return { W, H, F: 543 * u, cx: W / 2 + panX * z + sx, cy: H / 2 + (panY - 40) * z + sy, eye: 1.142, A: null }; }
-  return { W, H, F: Math.max(1, lens() * (1 + punch)), cx: W / 2 + sx, cy: H / 2 + sy, eye: 1.4, A: Sense.axes(picTime()) };
+  return { W, H, F: Math.max(1, lens() * (1 + punch)), cx: W / 2 + sx, cy: H / 2 + sy, eye: lean.h, A: axesAt() };
 }
 function put3(n) { // place on the ground in metres for the 3D world
   if (!window.THREE) return; const P = n.pos ||= new THREE.Vector3(); if (n.demo) { const k = 5 * n.d; return P.set(n.x * k / (543 * clamp(H / 640, .8, 1.5)), 0, -k); }
@@ -883,7 +897,7 @@ function drawThrown(t) {
   }
   mx.globalAlpha = 1; thrown = thrown.filter(n => { const live = t < n.bang + (n.type === 's' ? FOG_MS : 22000); if (!live) world?.drop(n); return live; });
 }
-const probe = { p: { set() {} }, hit: 0 }; let sheetOf = null; const sheetNow = () => sheetOf?.t === Walls.map.t && sheetOf.k === Walls.map.k ? sheetOf : sheetOf = Walls.sheet();
+const probe = { p: { set() {} }, hit: 0 }; let sheetOf = null; const sheetNow = () => sheetOf?.t === Walls.map.t && sheetOf.k === Walls.map.k ? sheetOf : sheetOf = Walls.sheet(), sheetHere = () => { const s = sheetNow(), p = Walls.map.p, q = Walk.at(picTime()); s.at = [p[0] - q[0], q[1] - p[1]]; return s; }; // it stays where it was measured while I walk on
 function manNow(t) { // the person in view: a soldier, or only somebody who covers what is behind him
   const p = person, o = track; if (!p || p.fig || !o || !gear?.man) return null; const f = foeOf(p), pal = room() ? mate(p.who) : null, on = f ? f.hp > 0 && (set.mode !== 'practice' || f === only) : !!pal;
   return { p, v: eyeView(), soldier: on, see: o.see && { a: o.see.a, F: o.F, x: o.crop.x + (o.slip?.[0] || 0), y: o.crop.y + (o.slip?.[1] || 0), s: o.crop.s, A: o.A }, id: o.self, at: o.at, team: room() && p.who ? TEAM[teamOf(p.who)]?.css : null, fire: t - enemy.fire < 62 && f === only ? 1 : 0, hit: f?.hitT ? .5 * Math.exp((f.hitT - t) / 90) : 0 };
@@ -896,12 +910,12 @@ function drawWorld(t) {
 function worldNow(t) { // what the 3D world has to draw in this frame
   if (!thrown.length) return null; const near = Math.min(...thrown.filter(n => n.pos && t > n.bang && (n.type === 's' || t < n.bang + 3000)).map(n => n.demo ? n.d * 5 : n.d)), mask = [];
   for (const [p, d] of source === 'demo' ? bodies : person?.d ? [[person, person.d]] : []) if (d < near - .7) { mask.push([p.head, p.head, p.hr * 1.1], [p.ms, p.mh, p.br], ...p.caps.map(c => [c[0], c[1], c[2]])); }
-  return { list: thrown, view: eyeView(), amb: tone, mask, walls: source === 'cam' && Walls.map && t - Walls.map.t < 6000 ? sheetNow() : null };
+  return { list: thrown, view: eyeView(), amb: tone, mask, walls: source === 'cam' && Walls.map && t - Walls.map.t < 6000 ? sheetHere() : null };
 }
 function miss(at, big, wall) {
   const k = big ? 1.5 : 1;
   if (source === 'cam' && wall) { // the bullet stops in what hides the person: dust, and a hole that stays on the wall
-    burst(at, .85 * k, { star: 60, puffs: 12, sparks: 18, chips: 14, size: 30, last: 1.1, color: '#cfc6bb', chip: '#8d857c' }); Snd.play('hit0', .5, 1.5); const Q = camScale(), A = Sense.axes(picTime()), F = focal * Math.max(cam.videoWidth, cam.videoHeight);
+    burst(at, .85 * k, { star: 60, puffs: 12, sparks: 18, chips: 14, size: 30, last: 1.1, color: '#cfc6bb', chip: '#8d857c' }); Snd.play('hit0', .5, 1.5); const Q = camScale(), A = axesAt(), F = focal * Math.max(cam.videoWidth, cam.videoHeight);
     if (A) holes.push({ v: Sense.ray((at[0] - W / 2) / Q, (at[1] - H / 2) / Q, F, A), r: .034 * k / Math.max(1.5, (person?.d || track?.d || 6) * .8), a: rnd(0, 6), t: performance.now() }); if (holes.length > 40) holes.shift(); return;
   }
   if (source === 'cam') { burst(at, .75 * k, { star: 70, puffs: 7, sparks: 14, chips: 5, size: 30, color: '#d8d0c8', chip: '#8d857c' }); return; }
@@ -920,7 +934,7 @@ function paintBody(p, list, t) {
   g.globalCompositeOperation = 'destination-in'; g.transform((P[1][0] - P[0][0]) / n, (P[1][1] - P[0][1]) / n, (P[2][0] - P[0][0]) / n, (P[2][1] - P[0][1]) / n, P[0][0], P[0][1]); g.drawImage(o.stencil, 0, 0); g.globalCompositeOperation = 'source-over'; mx.drawImage(c, x0 - half, y0 - half, half * 2, half * 2);
 }
 function drawHoles(t) { // bullet holes in walls keep their direction while the phone turns
-  const A = holes.length && Sense.axes(picTime()); if (!A) return; const F = lens();
+  const A = holes.length && axesAt(); if (!A) return; const F = lens();
   for (const h of holes) { const p = Sense.proj(h.v, F, A), age = t - h.t; if (!p || age > 9000) continue; const x = p[0] + W / 2, y = p[1] + H / 2, r = Math.max(1.8, h.r * F); mx.globalAlpha = clamp((9000 - age) / 1500, 0, 1);
     mx.fillStyle = 'rgba(226,216,204,.6)'; mx.beginPath(); for (let i = 0; i < 9; i++) { const a = h.a + i * .698, q = r * (i % 2 ? 1.15 : 1.75 + .5 * Math.sin(h.a * 7 + i * 2.3)); mx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } mx.fill(); mx.fillStyle = 'rgba(70,60,54,.7)'; mx.beginPath(); mx.arc(x, y, r * .95, 0, 7); mx.fill(); mx.fillStyle = '#120d10'; mx.beginPath(); mx.arc(x, y, r * .58, 0, 7); mx.fill(); }
   mx.globalAlpha = 1; holes = holes.filter(h => t - h.t < 9000);
@@ -1057,7 +1071,7 @@ function frame(t) {
       const q = (t - shotAt - 230) / 900; if (q >= 0 && q < 1) { c = q; for (const [at, name, snd, back] of [[.14, 'dry', .6, 0], [.40, 'rackBack', .9, .5], [.64, 'rackFwd', .9, -.7]]) if (cycleP < at && q >= at) { Snd.play(name, snd); guns?.jolt(0, back, .2); if (name === 'rackBack') { if (!scoped) guns?.eject(2); Snd.play('shell', .2, .8, .4); } } cycleP = q; }
     }
     if (world?.ready && thrown.some(n => n.type === 's' ? t > n.bang + 800 : t > n.bang && t < n.bang + 2500)) { slow.fx += (dt - slow.fx) * .05; if (slow.fx > .036) world.slow(); } else slow.fx = .016;
-    if (source === 'cam' && (thrown.length || sorted())) lookWalls(t);
+    if (source === 'cam') lookWalls(t);
     if (arm && t >= arm.t + 520) { const a = arm; arm = null; if (!dead) launch(a.type, t); }
     if (holding && GUNS[gun].auto) shoot(t);
     const e = Math.exp(-dt * 7); recoil *= e; recoilX *= e; kick *= Math.exp(-dt * 13); shake *= Math.exp(-dt * 13); punch *= Math.exp(-dt * 11); flash = Math.max(0, flash - dt * 15);

@@ -72,7 +72,7 @@ function makeWorld(canvas, K, still) {
   /* ---------- the walls of the real place: they go into the depth only, so whatever is behind them does not show ---------- */
   const bare = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide }), form = new T.BufferGeometry(), veils = [solid, soft].map(s => { const m = new T.Mesh(form, bare); m.frustumCulled = false; m.renderOrder = -10; m.visible = false; s.add(m); return m; }); let formAt = null, formW = 0, formH = 0;
   function walls(s) { // s: Walls.sheet() or null
-    const on = !!s; veils.forEach(m => m.visible = on); if (!on || s === formAt) return; formAt = s;
+    const on = !!s; veils.forEach(m => { m.visible = on; if (on && s.at) m.position.set(s.at[0], 0, s.at[1]); }); if (!on || s === formAt) return; formAt = s; // at: where the look was taken, seen from here
     if (s.w !== formW || s.h !== formH) { formW = s.w; formH = s.h; const q = []; for (let j = 0; j + 1 < s.h; j++) for (let i = 0; i + 1 < s.w; i++) { const k = j * s.w + i; q.push(k, k + s.w, k + 1, k + 1, k + s.w, k + s.w + 1); } form.setIndex(q); form.setAttribute('position', new T.BufferAttribute(new Float32Array(s.points.length), 3)); }
     form.attributes.position.array.set(s.points); form.attributes.position.needsUpdate = true;
   }

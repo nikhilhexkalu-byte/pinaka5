@@ -53,7 +53,7 @@ function makeGear(world, K, still) {
     const live = new Set(); for (const q of list) {
       live.add(q.key); let o = items.get(q.key); if (!o) items.set(q.key, o = makeItem(q)); const age = (t - q.born) / 1000, k = still ? 1 : step(0, .35, age), w = q.focus || 0; o.g.visible = q.d < 26; o.g.position.set(q.x, q.z || 0, -q.y); o.shade.material.opacity = q.on != null || !q.z ? 1 : Math.max(0, 1 - q.z * 2);
       if (!o.icon.material.map) { const m = iconOf(q.type); if (m) { o.icon.material.map = m; o.icon.material.needsUpdate = true; o.icon.visible = true; } }
-      o.body.scale.setScalar(k * (1 + .06 * w)); const px = (30 + 10 * w) * clamp(1.15 - q.d / 40, .7, 1.1) / F; o.icon.scale.set(px * (o.wide ? 2.3 : 1), px * (o.wide ? .77 : 1), 1); o.icon.position.y = o.top + .10 + (still ? 0 : .03 * Math.sin(t / 420 + q.x)) + px * q.d * .5; o.icon.material.opacity = k * clamp((24 - q.d) / 4, .0, 1);
+      o.body.scale.setScalar(k * (1 + .06 * w)); const px = (30 + 10 * w) * clamp(1.15 - q.d / 40, .7, 1.1) / F; o.icon.scale.set(px * (o.wide ? 2.3 : 1), px * (o.wide ? .77 : 1), 1); o.icon.position.y = o.top + .10 + (still ? 0 : .03 * Math.sin(t / 420 + q.x)) + px * q.d * .5; o.icon.material.opacity = k * clamp((24 - q.d) / 4, 0, 1) * clamp((q.d - 1.5) / .9, 0, 1); // close by the thing speaks for itself
     }
     for (const [k, o] of items) if (!live.has(k)) { place.remove(o.g); o.icon.material.dispose(); o.shade.material.dispose(); items.delete(k); }
   }
