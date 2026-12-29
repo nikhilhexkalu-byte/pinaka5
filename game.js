@@ -533,7 +533,7 @@ function stride(t) { // every new picture of the camera goes to walk.js, small a
   sp2.drawImage(cam, 0, 0, w2, h2); const d = sp2.getImageData(0, 0, w2, h2).data, r = w2 * 4; // drawn twice as large and averaged: fine patterns must not flicker
   if (z > 1) for (let y = 0, i = 0; y < h; y++) for (let x = 0, j = y * 2 * r; x < w; x++, i++, j += 8) grey[i] = ((d[j] + d[j + 4] + d[j + r] + d[j + r + 4]) * 77 + (d[j + 1] + d[j + 5] + d[j + r + 1] + d[j + r + 5]) * 150 + (d[j + 2] + d[j + 6] + d[j + r + 2] + d[j + r + 6]) * 29) >> 10; else for (let i = 0, j = 0; i < grey.length; i++, j += 4) grey[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
   const a = Sense.axes(tp - 12), b = Sense.axes(tp + 12), D = Sense.dot, turn = [D(a.f, A.u) - D(b.f, A.u), D(b.f, A.r) - D(a.f, A.r), D(a.r, A.u) - D(b.r, A.u)].map(v => v / .024); // how fast the phone turns: up and down, sideways, rolling
-  Walk.shun = crowd(F, A, w, h); Walk.feed(grey, w, h, F, A, tp, Math.hypot(...turn), turn); toil += (performance.now() - t - toil) * .06; if (toil > 14 && fine > 1) { fine = 1; toil = 9; } rest = toil > 11 ? toil * 2.6 : 0;
+  Walk.shun = crowd(F, A, w, h); Walk.feed(grey, w, h, F, A, tp, Math.hypot(...turn), turn); if (sorted() && playing && toil < 13 && /ground|pins/.test(Walk.info.by)) Tops.feed(Walk.clear, w, h, F, Walk.fix(A), Walk.pos, tp); toil += (performance.now() - t - toil) * .06; if (toil > 14 && fine > 1) { fine = 1; toil = 9; } rest = toil > 11 ? toil * 2.6 : 0;
   if (t - askAt > 500) { askAt = t; const l = Walk.learned(); if (l && Math.abs(l[0]) < .4 && Math.abs(l[1]) < .15) { // every phone has its own lens and its own delay
     late = clamp(late + l[1] * 1000 * Math.max(.3, .9 / ++timed), -90, 90); if (l[0]) focal = clamp(focal * (1 + clamp(l[0] * Math.max(.2, .9 / ++tuned), -.06, .06)), .55, 1.25); keep.set('rang-strike-late', late.toFixed(1)); keep.set('rang-strike-focal', focal.toFixed(4)); } }
 }
@@ -547,10 +547,10 @@ function follow2(t, dt) { // my place on the map at the moment when the picture 
   lean.x = x + ease.x + lean.fx; lean.y = y + ease.y + lean.fy; lean.h = clamp(h + ease.h, .25, 2.4); const m = Math.hypot(lean.x - ox, lean.y - oy); moved += (m / Math.max(dt, .001) - moved) * .08; lean.s = Math.min(4, lean.s + Math.min(m, .2) * .03);
 }
 Walk.grown = k => { // walk.js found out that everything is k times as far away as it thought: my things move along, so that in the picture they stay where they are
-  if (room()) return; const x = Walk.pos[0] + lean.fx, y = Walk.pos[1] + lean.fy, far = q => { q.x = x + (q.x - x) * k; q.y = y + (q.y - y) * k; }; for (const q of field?.items || []) far(q); for (const c of field?.cover || []) { far(c); c.moved = true; } for (const n of thrown) if (n.at) n.at = [x + (n.at[0] - x) * k, y + (n.at[1] - y) * k];
+  if (room()) return; const x = Walk.pos[0] + lean.fx, y = Walk.pos[1] + lean.fy, far = q => { q.x = x + (q.x - x) * k; q.y = y + (q.y - y) * k; }; for (const q of field?.items || []) { far(q); if (q.shelf) q.z *= k; } Tops.move(p => { p[0] = Walk.pos[0] + (p[0] - Walk.pos[0]) * k; p[1] = Walk.pos[1] + (p[1] - Walk.pos[1]) * k; p[2] *= k; }); for (const c of field?.cover || []) { far(c); c.moved = true; } for (const n of thrown) if (n.at) n.at = [x + (n.at[0] - x) * k, y + (n.at[1] - y) * k];
 };
 function newMap(src) { // a fresh map for a match
-  tight = 0; openAt = performance.now() + 1600; tellAt = performance.now() + 7500; if (src !== 'demo' && Sense.on && keep.get('rang-strike-late') == null) setTimeout(() => playing && hint('Look around slowly', 3800), 1200); // the first time on this phone: turning teaches walk.js its lens
+  Tops.reset(); tight = 0; openAt = performance.now() + 1600; tellAt = performance.now() + 7500; if (src !== 'demo' && Sense.on && keep.get('rang-strike-late') == null) setTimeout(() => playing && hint('Look around slowly', 3800), 1200); // the first time on this phone: turning teaches walk.js its lens
   if (src !== 'demo' && !(room() && Sense.synced)) { Walk.reset(); lean.fx = lean.fy = 0; lean.s = 1; ease.at = null; ease.x = ease.y = ease.h = 0; } if (!room()) lean.x = lean.y = 0; wallN = 0; if (flatOnly) kit.guns = GUNS.map((_, i) => i); let seed = Math.floor(Math.random() * 1e9); if (room()) { seed = R.in * 7919; for (const q of Net.code || '') seed = Math.imul(seed ^ q.charCodeAt(0), 16777619) >>> 0; }
   field = Loot.field(seed, src === 'demo' ? 0 : room() ? 0 : Sense.heading() ?? 0, room()); if (src === 'demo') { field.cover.length = 0; const c = -panX / (543 * clamp(H / 640, .8, 1.5)) * 4.2; field.items.forEach((q, i) => { q.x = c + ((i + 1) >> 1) * .74 * (i % 2 ? 1 : -1); q.y = i % 4 < 2 ? 4.5 : 3.7; }); } // drawn range: in front of the figures, side by side
 }
@@ -604,22 +604,34 @@ function sortPlaces(A, me, t) {
     if (spot) { c.x = spot[0]; c.y = spot[1]; c.r = -spot[2] + (Loot.rnd(field.seed, c.i, 77) - .5) * .4; c.up = t; c.moved = true; c.off = 0; c.fit = 2; } else { c.dead = t; c.fold = true; }
   }
   for (const q of [...field.items]) {
-    if (q.on != null) { q.fit = 1; continue; } const [a, d] = way(q); if (!inShot(a, -.12, F, A)) continue; const wall = Walls.ahead(a, .07), crowd = !q.fit && t < tight && d < 5 && !free(q.x, q.y, .7, q); if (!late(q, wall < d + .35 || crowd, wall < d - .4)) continue;
+    if (q.on != null || q.shelf) { q.fit = 1; continue; } const [a, d] = way(q); if (!inShot(a, -.12, F, A)) continue; const wall = Walls.ahead(a, .07), crowd = !q.fit && t < tight && d < 5 && !free(q.x, q.y, .7, q); if (!late(q, wall < d + .35 || crowd, wall < d - .4)) continue;
     const far = Math.max(1.3, Math.min(wall - .45, d)), room1 = /^g/.test(q.type) ? 1.1 : .9; let spot = null; for (const k of [1, .82, .66]) for (const o of [0, .16, -.16, .32, -.32]) { const m = far * k, b = a + o; if (spot || m < 1.25 || Walls.ahead(b, .07) < m + .3) continue; const x = me.x + Math.sin(b) * m, y = me.y + Math.cos(b) * m; if (free(x, y, room1, q)) spot = [x, y]; }
     if (spot) { [q.x, q.y] = spot; q.d = Math.hypot(q.x - lean.x, q.y - lean.y); q.born = t; q.off = 0; q.fit = 2; } else field.away(q, t); // no room for it now: it comes later
   }
 }
+/* Real furniture: when tops.js has measured a table, a chair, a bed or a step close by, one of the things of the map lies on it: something that nobody has
+   seen yet. From then on it keeps its place like everything else; only its height follows if it is measured better. */
+const NEED = { frag: .2, smoke: .2, med: .32, ammo: .32, g0: .3, bag1: .42, bag2: .46, bag3: .5, g4: .55, wall: .6, g3: .85, g1: .9, g5: .95, g2: 1.1 }; // how wide the top must be
+let furnishAt = 0; function furnish(t, dt) {
+  const on = field.items.filter(q => q.shelf); for (const q of on) if (gather?.q !== q && Math.abs(q.shelf.h - q.z) < .09) q.z += (q.shelf.h - q.z) * (1 - Math.exp(-dt * 3)); if (t < furnishAt || on.length > 2 || !sorted()) return; furnishAt = t + 300;
+  for (const s of Tops.list) {
+    const x = s.x + lean.fx, y = s.y + lean.fy, d = Math.hypot(x - lean.x, y - lean.y), far = q => Math.hypot(q.x - x, q.y - y); if (t - s.t > 1600 || d < .45 || d > 2.7 || !Tops.good(s) || t < (s.free || 0) || on.some(q => far(q) < .8) || field.cover.some(c => !c.dead && !c.wait && far(c) < Loot.SIZE[c.kind][0] / 2 + .3)) continue; const A = axesAt(), F = focal * Math.max(cam.videoWidth, cam.videoHeight); if (!A) return;
+    const fits = q => q.on == null && !q.shelf && gather?.q !== q && (NEED[q.type] || 1) < s.wide, under = field.items.filter(q => q.on == null && !q.shelf && gather?.q !== q && far(q) < .3 + s.wide / 2); // what the map had put on the floor where the table stands
+    const l = under.some(fits) ? under.filter(fits) : field.items.filter(q => fits(q) && (q.wait || q.d > 8 || !inShot(Math.atan2(q.x - lean.x, q.y - lean.y), Math.atan2(-lean.h, q.d), F, A))).sort((a, b) => b.d - a.d); if (!l.length) continue;
+    const q = l[Math.floor(Math.random() * Math.min(4, l.length))]; Object.assign(q, { shelf: s, x, y, z: s.h, fit: 1, wait: false, born: t, d, away: 0 }); s.free = t + 40000; for (const o of under) if (o !== q) field.away(o, t); return;
+  }
+}
 function waiting(t) { // called in every frame
-  if (!sorted()) { for (const q of [...(field?.items || []), ...(field?.cover || [])]) q.wait = false; return; } const w = t < tight || t < openAt; for (const q of field.items) { if (q.on != null) continue; const n = w && !q.fit; if (q.wait && !n && q.fit !== 2) q.born = t; q.wait = n; } for (const c of field.cover) { const n = w && !c.fit && !c.own && !c.dead; if (c.wait && !n && c.fit !== 2) c.up = t; c.wait = n; }
+  if (!sorted()) { for (const q of [...(field?.items || []), ...(field?.cover || [])]) q.wait = false; return; } const w = t < tight || t < openAt; for (const q of field.items) { if (q.on != null || q.shelf) continue; const n = w && !q.fit; if (q.wait && !n && q.fit !== 2) q.born = t; q.wait = n; } for (const c of field.cover) { const n = w && !c.fit && !c.own && !c.dead; if (c.wait && !n && c.fit !== 2) c.up = t; c.wait = n; }
 }
 /* Picking up: walk up to a thing until the hand can reach it. Then a hand appears on it; a tap on the thing or on the hand button takes it.
    ARM: metres from the phone to the thing. In the drawn range nobody can walk, so there the things come to the hand. */
 const ARM = 1.85, WHY_NOT = { full: 'No room in the bag', have: 'You already have this', slots: 'No room: find a bigger bag' };
-let handy = null, lowGun = 0; // handy: the thing my hand could take now: { q, s: its spot on the screen, can }. lowGun: the gun is held lower while something lies in front of me
+let handy = null, lowGun = 0, keptAt = 0; // handy: the thing my hand could take now: { q, s: its spot on the screen, can }. lowGun: the gun is held lower while something lies in front of me
 const armTo = q => Math.hypot(q.d, eyeView().eye - (q.z || 0) - .15), inReach = q => source === 'demo' ? q.d < 7 : armTo(q) < ARM + blindReach();
 const blindReach = () => clamp((performance.now() - Walk.seen - 2500) / 1500, 0, 1) * 1.6; // dark or plain ground: the place on the map is only a guess, so the arm is longer
 function lootTick(t) {
-  handy = null; if (!field) return; field.tick(lean, t, room() ? null : kit, gun); field.sweep(t); waiting(t); if (stats.loot) tellAt = Infinity; else if (t > tellAt && limited() && gear?.ready && !needS(t)) { tellAt = Infinity; hint('Loot lies around you: walk up to it', 3600); } if (!limited() || !gear?.ready) return;
+  handy = null; if (!field) return; field.tick(lean, t, room() ? null : kit, gun); field.sweep(t); waiting(t); furnish(t, Math.min(.1, (t - keptAt) / 1000)); keptAt = t; if (stats.loot) tellAt = Infinity; else if (t > tellAt && limited() && gear?.ready && !needS(t)) { tellAt = Infinity; hint('Loot lies around you: walk up to it', 3600); } if (!limited() || !gear?.ready) return;
   for (const q of field.items) q.focus = 0; if (gather) { if (dead || (!gather.got && !field.items.includes(gather.q))) gather = null; else { grabbing(t); return; } } if (dead || needS(t) || arm || healUntil || scoped) return;
   let top = 1e9; for (const q of field.items) { if (q.wait || q.d > 7 || !inReach(q)) continue; const s = onMap(q.x, q.y, (q.z || 0) + .12), near = q.d < .8; if (!near && (!s || s[0] < -20 || s[1] < -20 || s[0] > W + 20 || s[1] > H + 40 || coverAt(s, q.d - .5))) continue; const off = s ? Math.hypot(s[0] - W / 2, s[1] - H / 2) : H * .5, o = off + armTo(q) * 60; if (o < top && (source === 'cam' || off < 110)) { top = o; handy = { q, s }; } }
   if (handy) { handy.can = Loot.take(kit, handy.q.type, gun); handy.q.focus = handy.can.ok ? 1 : 0; if (!taught) { taught = true; hint('Tap it to pick it up', 2600); } }
@@ -640,7 +652,7 @@ function pocket(q, t) { // it is mine
   if (/^bag/.test(q.type)) banner = { t, txt: 'Bag level ' + kit.level, c: '#ffd98a' }; if (q.type === 'ammo' && !ammo[gun] && !reloadUntil) reload(); drawNades(); drawGuns();
 }
 function swapGun(q, t) { // the big gun in hand goes down, the other one comes up
-  const old = gun || kit.guns.find(i => i); if (!old || !/^g/.test(q.type)) return; kit.guns = kit.guns.filter(i => i !== old); kit.spare[old] = 0; field.items.push({ key: -Math.floor(t) - 1, slot: -1, gen: 0, type: 'g' + old, x: q.x, y: q.y, z: q.z || 0, on: q.on ?? null, laid: true, fit: 1, r: q.r + .6, born: t, d: q.d }); if (gun === old) gun = 0; reloadUntil = 0; pocket(q, t);
+  const old = gun || kit.guns.find(i => i); if (!old || !/^g/.test(q.type)) return; kit.guns = kit.guns.filter(i => i !== old); kit.spare[old] = 0; field.items.push({ key: -Math.floor(t) - 1, slot: -1, gen: 0, type: 'g' + old, x: q.x, y: q.y, z: q.z || 0, on: q.on ?? null, shelf: q.shelf || null, laid: true, fit: 1, r: q.r + .6, born: t, d: q.d }); if (gun === old) gun = 0; reloadUntil = 0; pocket(q, t);
 }
 function tapLoot(x, y, t) { // was the finger on a thing?
   if (!field || !gear?.ready || !limited() || gather) return false; let best = null, top = 1; const F = eyeView().F; for (const q of field.items) { if (q.d > 10 || q.wait) continue; const s = onMap(q.x, q.y, (q.z || 0) + .2); if (!s || coverAt(s, q.d - .5)) continue; const o = Math.hypot(s[0] - x, s[1] - y) / Math.max(44, .5 * F / s[2]); if (o < top) { top = o; best = q; } }
@@ -1056,7 +1068,7 @@ let last = performance.now(), slow = { n: 0, t: 0, fx: .016 }, beep = 0, radarAt
 function frame(t) {
   requestAnimationFrame(frame); const dt = clamp((t - last) / 1000, 0, .1); last = t; t = performance.now(); let p = -1, c = -1;
   const near = playing && !scoped ? 1 + .15 * reaching(t) : zoomTo; zoom += (near - zoom) * (1 - Math.exp(-dt * 17)); if (Math.abs(zoom - near) < .004) zoom = near; eye += ((scoped ? 1 : 0) - eye) * (1 - Math.exp(-dt * 15)); // near: I lean in while my hand is out. eye: how far the eye has moved to the sight
-  roomTick(t); if (viewing()) { if (source === 'cam') stride(t); follow2(t, dt); pinned(); } if (viewing() && source === 'cam') { place(t); look(); }
+  roomTick(t); if (viewing()) { if (source === 'cam') stride(t); follow2(t, dt); pinned(); } if (viewing() && source === 'cam') { place(t); look(); if (playing) Tops.work(2); }
   if (playing) {
     left -= dt; const s = Math.max(0, Math.ceil(left)), ck = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if ($('clock').textContent !== ck) $('clock').textContent = ck;
     if (room()) { const n = Math.ceil((R.free - t) / 1000); if (n !== beep) { if (n > 0 && n < 4) Snd.play('beep', .7); else if (n === 0 && beep === 1) Snd.play('go', .9); beep = n; } }

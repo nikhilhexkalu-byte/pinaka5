@@ -280,7 +280,8 @@ const Walk = (() => {
     info = { back, fooled, fit, moves, near, trust, scale: xx > .002 ? xy / xx : 0, q, n: nG, by, share, pins: used, known, all: pins.length, rest: rest.length };
     return pos;
   }
-  return { EYE, LONG, feed, shake, push, hint, ask, learned, high,
+  return { EYE, LONG, feed, shake, push, hint, ask, learned, high, get clear() { return kept[0]; }, // clear: the last picture without light and shade
+   
     set shun(v) { shun = v; }, set grown(f) { grown = f; }, // grown(k, place): called when the world around that place became k times as large
     fix(A) { return turned(A, off); }, get bias() { return bias; }, get pins() { return pins; }, get rest() { return rest; }, at3,
     at(t) { const d = clamp((t - last) / 1000, 0, .22); return [pos[0] + vel[0] * d, pos[1] + vel[1] * d, pos[2] + vel[2] * d]; }, get seen() { return seenAt; }, get speed() { return hypot(vel[0], vel[1]); }, get pos() { return pos; }, get info() { return info; }, get key() { return key; }, get base() { return base; },
