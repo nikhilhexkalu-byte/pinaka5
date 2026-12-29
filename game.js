@@ -1041,7 +1041,7 @@ function drawFx(t) {
 let last = performance.now(), slow = { n: 0, t: 0, fx: .016 }, beep = 0, radarAt = 0;
 function frame(t) {
   requestAnimationFrame(frame); const dt = clamp((t - last) / 1000, 0, .1); last = t; t = performance.now(); let p = -1, c = -1;
-  const near = playing && !scoped ? 1 + .15 * reaching(t) : zoomTo; zoom += (near - zoom) * (1 - Math.exp(-dt * 17)); if (Math.abs(zoom - near) < .004) zoom = near; // near: I lean in while my hand is out eye += ((scoped ? 1 : 0) - eye) * (1 - Math.exp(-dt * 15)); // eye: how far the eye has moved to the sight
+  const near = playing && !scoped ? 1 + .15 * reaching(t) : zoomTo; zoom += (near - zoom) * (1 - Math.exp(-dt * 17)); if (Math.abs(zoom - near) < .004) zoom = near; eye += ((scoped ? 1 : 0) - eye) * (1 - Math.exp(-dt * 15)); // near: I lean in while my hand is out. eye: how far the eye has moved to the sight
   roomTick(t); if (viewing()) { if (source === 'cam') stride(t); follow2(t, dt); pinned(); } if (viewing() && source === 'cam') { place(t); look(); }
   if (playing) {
     left -= dt; const s = Math.max(0, Math.ceil(left)), ck = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if ($('clock').textContent !== ck) $('clock').textContent = ck;
