@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi-Latn">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Rang Strike AR</title>
@@ -54,26 +54,26 @@ input::placeholder{color:var(--soft);opacity:.8}
 </style>
 <main class="sheet" id="start"><section class="panel">
   <h1>Rang Strike AR</h1>
-  <p>Camera dost par rakho, crosshair milao, fire karo.</p>
+  <p>Point the camera at a friend, line up the crosshair, fire.</p>
   <span class="lab">Mode</span>
   <div class="seg"><button id="mPractice">Practice</button><button id="mColor">Color match</button><button id="mRoom">Room 2-6</button></div>
   <p id="modeTip"></p>
   <div id="colorSet" hidden>
-    <span class="lab">Aapka color</span><div class="sw" id="mine"></div>
-    <span class="lab">Samne wale players</span><div class="sw" id="foes"></div>
+    <span class="lab">Your color</span><div class="sw" id="mine"></div>
+    <span class="lab">Players against you</span><div class="sw" id="foes"></div>
   </div>
   <p class="msg" id="msg" role="status" hidden></p>
-  <div id="soloSet"><button class="go" id="goCam">Camera se khelo</button><button class="alt" id="goDemo">Bina camera ke range try karo</button></div>
+  <div id="soloSet"><button class="go" id="goCam">Play with camera</button><button class="alt" id="goDemo">Try the range without camera</button></div>
   <div id="roomSet" hidden>
-    <label class="lab" for="name">Aapka naam</label><input id="name" maxlength="12" autocomplete="nickname" placeholder="Jaise Rahul">
-    <span class="lab">Aaj pehni hui t-shirt</span><div class="sw" id="shirt"></div>
-    <button class="go" id="make">Room banao</button>
-    <span class="lab" id="roomsLab">Khule rooms</span><div id="rooms"></div><p id="roomsNone"></p>
-    <label class="lab" for="code">Ya room ka code daalo</label><div class="join"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="4 akshar"><button id="go">Judo</button></div>
+    <label class="lab" for="name">Your name</label><input id="name" maxlength="12" autocomplete="nickname" placeholder="For example Rahul">
+    <span class="lab">T-shirt you wear today</span><div class="sw" id="shirt"></div>
+    <button class="go" id="make">Create room</button>
+    <span class="lab" id="roomsLab">Open rooms</span><div id="rooms"></div><p id="roomsNone"></p>
+    <label class="lab" for="code">Or enter a room code</label><div class="join"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="4 characters"><button id="go">Join</button></div>
   </div>
-  <p class="safe">Khuli jagah mein khelo, road aur seedhiyon se door. Sirf unhe target karo jo khel rahe hain, aur asli jaisi dikhne wali toy gun mat pakdo. Camera ki video isi phone par rehti hai. Room mein sirf naam, team, kapdon ka rang (number mein, photo nahi), phone ki disha, map par jagah, distance aur score jaata hai. <a href="credits" target="_blank" rel="noopener">Models aur awaaz ke credits</a></p>
-  <p class="safe" id="iosTip" hidden>iPhone par full screen: Safari mein Share dabao, phir "Add to Home Screen". Ab game Home Screen wale icon se kholo.</p>
-  <div class="tools"><button id="sound">Awaaz on</button><claude-share></claude-share></div>
+  <p class="safe">Play in an open place, away from roads and stairs. Only aim at people who are playing, and never hold a toy gun that looks real. The camera video stays on this phone. A room only gets your name, team, clothing colors (as numbers, no photo), phone direction, place on the map, distance and score. <a href="credits" target="_blank" rel="noopener">Model and sound credits</a></p>
+  <p class="safe" id="iosTip" hidden>Full screen on iPhone: in Safari tap Share, then "Add to Home Screen". Then open the game from that icon.</p>
+  <div class="tools"><button id="sound">Sound on</button><claude-share></claude-share></div>
 </section></main>
 
 <style>
@@ -88,24 +88,24 @@ input::placeholder{color:var(--soft);opacity:.8}
 #lobby .go{margin-top:12px}
 </style>
 <div class="sheet" id="lobby" hidden><section class="panel">
-  <div class="head"><h2>Room <span id="roomCode"></span></h2><button id="invite" hidden>Link bhejo</button></div>
+  <div class="head"><h2>Room <span id="roomCode"></span></h2><button id="invite" hidden>Send link</button></div>
   <p id="roomTip" role="status"></p>
   <div class="teams"><button id="teamB" style="--c:#2563d9">Blue team</button><button id="teamR" style="--c:#cf2532">Red team</button></div>
   <ul id="people"></ul>
-  <p>Camera mein: <b id="seen">koi nahi</b></p>
-  <button class="alt" id="mark">Disha set karo</button>
-  <button class="go" id="begin">Match shuru karo</button>
-  <button class="alt" id="leave">Room chhodo</button>
+  <p>In camera: <b id="seen">nobody</b></p>
+  <button class="alt" id="mark">Set direction</button>
+  <button class="go" id="begin">Start match</button>
+  <button class="alt" id="leave">Leave room</button>
 </section></div>
 <div class="sheet" id="aim" hidden><section class="panel">
-  <b>Sab ek saath khade ho</b>
-  <p>Door ki ek hi cheez (ped, khamba, building) par sab apna crosshair rakho, phir button dabao.</p>
-  <div class="two"><button class="alt" id="skip">Baad mein</button><button class="go" id="set">Yahi disha hai</button></div>
+  <b>Everyone stand together</b>
+  <p>Everyone puts the crosshair on the same far thing (a tree, a pole, a building), then taps the button.</p>
+  <div class="two"><button class="alt" id="skip">Later</button><button class="go" id="set">This is the direction</button></div>
 </section></div>
 <div class="sheet" id="tag" hidden><section class="panel">
-  <b><span id="tagName"></span> ko set karo</b>
+  <b>Set <span id="tagName"></span></b>
   <p id="tagTip" role="status"></p>
-  <div class="two"><button class="alt" id="tagBack">Wapas</button><button class="go" id="tagSet">Yahi hai</button></div>
+  <div class="two"><button class="alt" id="tagBack">Back</button><button class="go" id="tagSet">This is the one</button></div>
 </section></div>
 
 <style>
@@ -147,6 +147,7 @@ input::placeholder{color:var(--soft);opacity:.8}
 #fire:active{transform:scale(.93)}
 .side{position:absolute;right:calc(34px + var(--sr));bottom:calc(128px + var(--sb));display:grid;gap:10px}
 .side button{width:56px;height:56px}.side svg{width:32px;height:32px}
+.side #take{background:#1f8f45;border:2px solid #fff}
 .side button[aria-pressed=true]{background:var(--ink);color:var(--plum)}
 #hud.dead #fire,#hud.dead .side,#hud.dead #guns,#hud.dead #nades,#hud.dead #ammo,#hud.dead #bag{display:none}
 #load{position:absolute;inset:auto 16px 45%;margin:auto;max-width:360px;background:var(--plum);padding:16px;border-radius:12px}
@@ -155,18 +156,18 @@ dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:16px 0 0;font
 </style>
 <div id="hud" hidden>
   <div class="topbox"><div class="bar"><div class="score" id="scoreB" role="img"><b>0</b><span></span></div><div id="clock">3:00</div><div class="score" id="scoreR" role="img"><b>0</b><span></span></div><div id="board"></div>
-    <button class="ic" id="free" aria-label="Chuna hua target hatao" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><path d="M4 20L20 4" stroke="#ff4550"/></svg></button><button class="ic" id="full" aria-label="Full screen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button class="ic" id="quit" aria-label="Band karo"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+    <button class="ic" id="free" aria-label="Let the target go" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><path d="M4 20L20 4" stroke="#ff4550"/></svg></button><button class="ic" id="full" aria-label="Full screen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button class="ic" id="quit" aria-label="Quit"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
   <div class="under"><canvas id="radar" width="192" height="192" role="button" aria-label="Map" hidden></canvas><div id="feed" aria-live="polite"></div></div></div>
-  <canvas id="map" width="720" height="720" role="button" aria-label="Map band karo" hidden></canvas>
+  <canvas id="map" width="720" height="720" role="button" aria-label="Close map" hidden></canvas>
   <div id="lock"></div>
   <div id="nades">
-    <button class="ic" id="frag" aria-label="Grenade phenko"><svg viewBox="0 0 26 28"><path d="M10 7V3h6l5 5" fill="none" stroke="#fff6ee" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="5" r="3" fill="none" stroke="#fff6ee" stroke-width="1.8"/><ellipse cx="13" cy="17.5" rx="8" ry="9.5" fill="#6f9a4a"/><path d="M5.5 14.5h15M5.5 20.5h15M10 8.8v17.4M16 8.8v17.4" stroke="#39552a" stroke-width="1.5"/></svg></button>
-    <button class="ic" id="smoke" aria-label="Smoke phenko"><svg viewBox="0 0 26 28"><path d="M11 6V3h5l4 5" fill="none" stroke="#fff6ee" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="6" y="7" width="14" height="20" rx="3" fill="#aab3bd"/><path d="M6 13h14v6H6z" fill="#fff6ee"/><path d="M9 23h8" stroke="#5c6570" stroke-width="2"/></svg></button>
-    <button class="ic" id="wall" aria-label="Deewar lagao"><svg viewBox="0 0 26 28"><g fill="#d9b67a" stroke="#4a3622" stroke-width="1.3"><ellipse cx="8" cy="24" rx="6.6" ry="3.4"/><ellipse cx="18.5" cy="24" rx="6.6" ry="3.4"/><ellipse cx="13" cy="18.4" rx="6.6" ry="3.4"/><ellipse cx="4.6" cy="18.4" rx="3.6" ry="3.3"/><ellipse cx="21.6" cy="18.4" rx="3.6" ry="3.3"/><ellipse cx="8" cy="12.8" rx="6.6" ry="3.4"/><ellipse cx="18.5" cy="12.8" rx="6.6" ry="3.4"/><ellipse cx="13" cy="7.2" rx="6.6" ry="3.4"/></g></svg></button>
-    <button class="ic" id="med" aria-label="Medkit lagao"><svg viewBox="0 0 26 28"><rect x="2" y="8" width="22" height="17" rx="3.5" fill="#fff6ee"/><path d="M9 8V5.5A1.5 1.5 0 0 1 10.5 4h5A1.5 1.5 0 0 1 17 5.5V8" fill="none" stroke="#fff6ee" stroke-width="2.2"/><path d="M11 11.5h4v3h3v4h-3v3h-4v-3H8v-4h3z" fill="#1f8f45"/></svg></button>
+    <button class="ic" id="frag" aria-label="Throw grenade"><svg viewBox="0 0 26 28"><path d="M10 7V3h6l5 5" fill="none" stroke="#fff6ee" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="5" r="3" fill="none" stroke="#fff6ee" stroke-width="1.8"/><ellipse cx="13" cy="17.5" rx="8" ry="9.5" fill="#6f9a4a"/><path d="M5.5 14.5h15M5.5 20.5h15M10 8.8v17.4M16 8.8v17.4" stroke="#39552a" stroke-width="1.5"/></svg></button>
+    <button class="ic" id="smoke" aria-label="Throw smoke"><svg viewBox="0 0 26 28"><path d="M11 6V3h5l4 5" fill="none" stroke="#fff6ee" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="6" y="7" width="14" height="20" rx="3" fill="#aab3bd"/><path d="M6 13h14v6H6z" fill="#fff6ee"/><path d="M9 23h8" stroke="#5c6570" stroke-width="2"/></svg></button>
+    <button class="ic" id="wall" aria-label="Put up a wall"><svg viewBox="0 0 26 28"><g fill="#d9b67a" stroke="#4a3622" stroke-width="1.3"><ellipse cx="8" cy="24" rx="6.6" ry="3.4"/><ellipse cx="18.5" cy="24" rx="6.6" ry="3.4"/><ellipse cx="13" cy="18.4" rx="6.6" ry="3.4"/><ellipse cx="4.6" cy="18.4" rx="3.6" ry="3.3"/><ellipse cx="21.6" cy="18.4" rx="3.6" ry="3.3"/><ellipse cx="8" cy="12.8" rx="6.6" ry="3.4"/><ellipse cx="18.5" cy="12.8" rx="6.6" ry="3.4"/><ellipse cx="13" cy="7.2" rx="6.6" ry="3.4"/></g></svg></button>
+    <button class="ic" id="med" aria-label="Use medkit"><svg viewBox="0 0 26 28"><rect x="2" y="8" width="22" height="17" rx="3.5" fill="#fff6ee"/><path d="M9 8V5.5A1.5 1.5 0 0 1 10.5 4h5A1.5 1.5 0 0 1 17 5.5V8" fill="none" stroke="#fff6ee" stroke-width="2.2"/><path d="M11 11.5h4v3h3v4h-3v3h-4v-3H8v-4h3z" fill="#1f8f45"/></svg></button>
   </div>
   <div id="guns"></div><div id="bag" role="img" hidden><svg viewBox="0 0 34 42"><path d="M11 10c0-9 12-9 12 0" fill="none" stroke="#fff6ee" stroke-width="2.6"/><rect x="4" y="9" width="26" height="30" rx="7" fill="rgba(36,20,42,.78)" stroke="#fff6ee" stroke-width="2.4"/><path d="M4 22h26" stroke="#fff6ee" stroke-width="1.6" opacity=".6"/></svg><b></b></div><div class="low-mid"><div id="life" hidden><b id="lifeBar"></b><span id="lifeNum">2000</span></div><div id="ammo"></div></div>
-  <div class="side"><button class="ic" id="scope" aria-label="Scope"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M16 2v9M16 21v9M2 16h9M21 16h9"/><circle cx="16" cy="16" r="1.6" fill="#ff4550" stroke="#ff4550"/></svg></button><button class="ic" id="reload" aria-label="Reload"><svg viewBox="0 0 32 32"><path d="M26 16a10 10 0 1 1-3.2-7.3M23.5 3v6.5H17"/></svg></button></div>
+  <div class="side"><button class="ic" id="take" aria-label="Pick up" hidden><svg viewBox="0 0 32 32"><path d="M10 17.500V8.500a2 2 0 0 1 4 0V15V5.500a2 2 0 0 1 4 0V15V7a2 2 0 0 1 4 0v9v-5.500a2 2 0 0 1 4 0v9.500c0 5.500-3.500 9-8.500 9-4.200 0-6.300-2-8.300-5l-4.300-6.700c-1.200-1.900 1.300-3.800 2.900-2.300z"/></svg></button><button class="ic" id="scope" aria-label="Scope"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M16 2v9M16 21v9M2 16h9M21 16h9"/><circle cx="16" cy="16" r="1.6" fill="#ff4550" stroke="#ff4550"/></svg></button><button class="ic" id="reload" aria-label="Reload"><svg viewBox="0 0 32 32"><path d="M26 16a10 10 0 1 1-3.2-7.3M23.5 3v6.5H17"/></svg></button></div>
   <button class="ic" id="fire" aria-label="Fire"><svg viewBox="0 0 46 46"><g transform="rotate(45 23 23)"><path d="M17 18c0-7 3-12 6-15 3 3 6 8 6 15z"/><path d="M17 20.5h12V37H17zM15.5 39h15v4h-15z"/></g></svg></button>
 </div>
 <style>
@@ -182,8 +183,8 @@ dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:16px 0 0;font
 @media(orientation:landscape){#vs section{padding:24px 5vw}#vsB{clip-path:polygon(0 0,56% 0,43% 100%,0 100%)}#vsR{clip-path:polygon(57.5% 0,100% 0,100% 100%,44.5% 100%);justify-content:flex-start}#vsR h2{order:-1}#vsMid{font-size:min(34vh,150px)}#vs li{font-size:20px;padding:6px 10px}#vs h2{font-size:38px}}
 </style>
 <div id="vs" hidden><section id="vsB"><h2>Blue team</h2><ul></ul></section><section id="vsR"><ul></ul><h2>Red team</h2></section><div id="vsMid">VS</div></div>
-<div id="load" hidden><span id="loadText" role="status">Player detection load ho raha hai</span><i><b id="loadBar"></b></i></div>
-<div class="sheet" id="end" hidden><section class="panel"><h2 id="endTitle">Match khatam</h2><dl id="stats"></dl><button class="go" id="again">Phir se khelo</button><button class="alt" id="home">Settings</button></section></div>
+<div id="load" hidden><span id="loadText" role="status">Loading player detection</span><i><b id="loadBar"></b></i></div>
+<div class="sheet" id="end" hidden><section class="panel"><h2 id="endTitle">Match over</h2><dl id="stats"></dl><button class="go" id="again">Play again</button><button class="alt" id="home">Settings</button></section></div>
 <script src="sound.js"></script>
 <script src="fusion.js"></script>
 <script src="sense.js"></script>

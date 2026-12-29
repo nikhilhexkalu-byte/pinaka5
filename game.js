@@ -5,7 +5,7 @@ const COLORS = [
   { id: 'red', name: 'Red', css: '#e8323c' }, { id: 'orange', name: 'Orange', css: '#ff8a1f' },
   { id: 'yellow', name: 'Yellow', css: '#ffd92e' }, { id: 'green', name: 'Green', css: '#35b34a' },
   { id: 'blue', name: 'Blue', css: '#3c82f0' }, { id: 'purple', name: 'Purple', css: '#9b4fe0' }];
-const SHIRTS = [...COLORS, { id: 'other', name: 'Koi aur', css: '#cfc6cc' }];
+const SHIRTS = [...COLORS, { id: 'other', name: 'Other', css: '#cfc6cc' }];
 const TEAM = { b: { name: 'Blue', css: '#4b93ff' }, r: { name: 'Red', css: '#ff4b55' } };
 const colorOf = id => COLORS.find(c => c.id === id), shirtOf = id => SHIRTS.find(c => c.id === id) || SHIRTS[6];
 /* dmg = damage on the body, gap = ms between shots, kick = crosshair climb in px, spread = random px, fly = bullet time in ms, hum = vibration.
@@ -17,7 +17,7 @@ const GUNS = [
   { name: 'M4', dmg: 25, mag: 30, gap: 82, auto: true, kick: 9, spread: 4, zoom: 3, reload: 2100, shake: 3, punch: .008, fly: 72, hum: 20, vol: .74, glass: true },
   { name: 'SMG', dmg: 19, mag: 30, gap: 66, auto: true, kick: 8, spread: 10, zoom: 1.6, reload: 2000, shake: 3, punch: .006, fly: 85, hum: 16, vol: .66 },
   { name: 'Shotgun', dmg: 26, mag: 6, gap: 850, auto: false, kick: 46, spread: 4, zoom: 1.4, reload: 560, shake: 14, punch: .045, fly: 85, hum: 80, vol: .95, big: true, pellets: 9, cone: .036 }]; // reload of the shotgun: for each cartridge
-const PART = { head: { x: 2.5, name: 'Headshot' }, body: { x: 1, name: 'Body' }, limb: { x: .75, name: 'Haath-pair' } };
+const PART = { head: { x: 2.5, name: 'Headshot' }, body: { x: 1, name: 'Body' }, limb: { x: .75, name: 'Arm or leg' } };
 // what is heard and felt at each point of the reload: [progress, sound, push up, push back, roll]
 const RELOAD = [
   [[.10, 'magOut', -.15, 0, .4], [.56, 'magIn', .75, 0, -.6], [.70, 'rackBack', 0, .3, 0], [.755, 'rackFwd', 0, -.7, .3]],
@@ -43,9 +43,9 @@ function useSet(o) {
 const keep = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 try { useSet(JSON.parse(keep.get('rang-strike') || '{}')); } catch {}
 const saveSet = () => keep.set('rang-strike', JSON.stringify(set));
-const TIPS = { practice: 'Kisi ek insaan par crosshair rakho: sirf wahi soldier banega aur aap par goli bhi chalayega. Zameen se guns, goliyan, medkit aur bag uthao.', color: 'Ek hi phone par: har player alag color ki t-shirt pehne, goli usi ko lagegi jiska color match hoga.', room: 'Blue team vs Red team. Har player apne phone par yahi game khole, team room ke andar chuno.' };
+const TIPS = { practice: 'Keep the crosshair on one person: only that person becomes the soldier, and he shoots back. Walk up to guns, ammo, medkits and bags and pick them up by hand.', color: 'On one phone: every player wears a T-shirt of a different color. A shot only counts on the matching color.', room: 'Blue team against Red team. Every player opens this game on their own phone and picks a team inside the room.' };
 function drawSet() {
-  Snd.on = set.sound; $('sound').textContent = set.sound ? 'Awaaz on' : 'Awaaz off'; $('sound').setAttribute('aria-pressed', set.sound);
+  Snd.on = set.sound; $('sound').textContent = set.sound ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', set.sound);
   for (const [b, m] of [['mPractice', 'practice'], ['mColor', 'color'], ['mRoom', 'room']]) $(b).setAttribute('aria-pressed', set.mode === m);
   $('colorSet').hidden = set.mode !== 'color'; $('roomSet').hidden = set.mode !== 'room'; $('soloSet').hidden = set.mode === 'room'; $('modeTip').textContent = TIPS[set.mode];
   const sw = (el, all, on, dis, pick) => el.replaceChildren(...all.map(c => {
@@ -56,7 +56,7 @@ function drawSet() {
   sw($('foes'), COLORS, c => set.foes.includes(c), c => c === set.mine, c => { const has = set.foes.includes(c); if (has && set.foes.length === 1) return; set.foes = has ? set.foes.filter(f => f !== c) : [...set.foes, c]; });
   sw($('shirt'), SHIRTS, c => c === set.shirt, () => false, c => { set.shirt = c; });
 }
-for (const [b, m] of [['mPractice', 'practice'], ['mColor', 'color'], ['mRoom', 'room']]) $(b).onclick = () => { set.mode = m; $('roomSet').classList.remove('guest'); $('go').textContent = 'Judo'; saveSet(); drawSet(); if (m === 'room') Net.start(); };
+for (const [b, m] of [['mPractice', 'practice'], ['mColor', 'color'], ['mRoom', 'room']]) $(b).onclick = () => { set.mode = m; $('roomSet').classList.remove('guest'); $('go').textContent = 'Join'; saveSet(); drawSet(); if (m === 'room') Net.start(); };
 $('sound').onclick = () => { set.sound = !set.sound; saveSet(); drawSet(); if (set.sound) { Snd.start(); Snd.play('rackFwd', .8); } };
 $('name').value = set.name; $('name').oninput = () => { set.name = Net.clean($('name').value); saveSet(); };
 drawSet();
@@ -74,7 +74,7 @@ let recoil = 0, recoilX = 0, kick = 0, shake = 0, sx = 0, sy = 0, punch = 0, fla
 let marks = [], shots = [], bits = [], splats = [], holes = [], props = [], banner = null, thrown = [], arm = null, quake = 0, tilt = 0, flare = null, dirt = null, bodies = [], tone = [1, .86, .88];
 let only = null, tap = null, tapFx = null, other = null, note = null, tag = null, hunt = []; const book = Mark.book(); // only: the one person chosen by a tap. other: somebody in the crosshair who is not that person. tag: whose clothes the lobby is learning
 const room = () => set.mode === 'room', viewing = () => playing || lobby;
-Loot.guns = GUNS; let kit = Loot.kit(), field = null, wallN = 0, gather = null, swapFor = null, healUntil = 0, inbound = [], moved = 0; const my = { hp: HP, back: 0, outs: 0 }, enemy = { next: 0, seen: 0, left: 0, fire: 0 }, lean = { x: 0, y: 0, s: .5, fx: 0, fy: 0 }; // kit: what I carry. field: the map (loot.js). my: my health when I play alone. lean: my place on the map
+Loot.guns = GUNS; let kit = Loot.kit(), field = null, wallN = 0, gather = null, healUntil = 0, inbound = [], moved = 0; const my = { hp: HP, back: 0, outs: 0 }, enemy = { next: 0, seen: 0, left: 0, fire: 0 }, lean = { x: 0, y: 0, s: .5, fx: 0, fy: 0 }; // kit: what I carry. field: the map (loot.js). my: my health when I play alone. lean: my place on the map
 const cam = $('cam'), demo = $('demo'), dx = demo.getContext('2d'), mid = $('mid'), mx = mid.getContext('2d'), fx = $('fx'), cx = fx.getContext('2d');
 const grab = document.createElement('canvas'); grab.width = grab.height = GRAB;
 const gx = grab.getContext('2d', { willReadFrequently: true });
@@ -388,7 +388,7 @@ function learnTag(wear) { // six good pictures, then everybody in the room gets 
 }
 function openTag(id) { const p = mate(id); if (!p) return; tag = { id, on: false, n: 0, look: null, t: 0 }; $('tagName').textContent = p.name; $('tagTip').textContent = TAG_TIP; $('tagSet').disabled = false; $('lobby').hidden = true; $('tag').hidden = false; }
 function closeTag() { tag = null; $('tag').hidden = true; $('lobby').hidden = !lobby; R.ui = ''; }
-const TAG_TIP = 'Crosshair us par rakho, poora shareer dikhe. Phir button dabao. Match mein frame aur goli sirf set kiye hue players par lagegi.';
+const TAG_TIP = 'Keep the crosshair on this player, with the whole body in view. Then tap the button. In the match, only players who were set get a frame and can be hit.';
 function readRoom(now) { // what the others say is only data: check every value
   R.list = [];
   Net.people.forEach(({ p, at }, id) => {
@@ -407,9 +407,9 @@ function readRoom(now) { // what the others say is only data: check every value
 }
 const isHost = () => R.list.every(p => R.j < p.j || (R.j === p.j && Net.me < p.id)), mate = id => R.list.find(p => p.id === id), teamOf = id => R.tm[id] || mate(id)?.tm, ally = p => !!(p && p.who && room() && teamOf(p.who) === R.team);
 const hello = () => ({ n: set.name, c: set.shirt, j: R.j, y: Sense.synced ? 1 : 0, l: Sense.landmark == null ? null : Math.round(Sense.landmark * 1000), v: 1, o: Sense.on ? 1 : 0, st: R.st, in: 0, k: {}, f: {}, h: [], g: [], sg: {}, x: null, t: [], w: [], wd: {}, u: 0, tm: R.team, z: [], a: null, q: null, m: Math.round(performance.now()) });
-const WHY = { net: 'Room se jud nahi paaye. Internet check karke dobara dabao.', full: 'Room bhar chuka hai (6 player).', none: 'Is code ka koi room nahi mila.', busy: 'Server abhi bhara hua hai. Thodi der mein try karo.' };
+const WHY = { net: 'Could not reach the room. Check your internet and tap again.', full: 'The room is full (6 players).', none: 'There is no room with this code.', busy: 'The server is full right now. Try again in a little while.' };
 async function enterRoom(code) { // null: open a new room
-  set.name = Net.clean($('name').value); saveSet(); if (!set.name) { say('Pehle apna naam likho.'); $('name').focus(); return; }
+  set.name = Net.clean($('name').value); saveSet(); if (!set.name) { say('Enter your name first.'); $('name').focus(); return; }
   Snd.start(); say(''); $('make').disabled = $('go').disabled = true;
   try {
     if (!await openEyes()) return;
@@ -432,7 +432,7 @@ function begin(r) { // a new round starts on this phone
 let vsAt = 0;
 function versus() { // both teams face each other before the countdown to hide
   const el = $('vs'), all = [{ id: Net.me, name: set.name, tm: R.team, css: shirtOf(set.shirt).css }, ...R.list];
-  for (const [id, t] of [['vsB', 'b'], ['vsR', 'r']]) $(id).querySelector('ul').replaceChildren(...all.filter(p => p.tm === t).map(p => { const li = document.createElement('li'), i = document.createElement('i'); i.style.background = p.css; li.append(i, p.name + (p.id === Net.me ? ' (aap)' : '')); li.classList.toggle('me', p.id === Net.me); return li; }));
+  for (const [id, t] of [['vsB', 'b'], ['vsR', 'r']]) $(id).querySelector('ul').replaceChildren(...all.filter(p => p.tm === t).map(p => { const li = document.createElement('li'), i = document.createElement('i'); i.style.background = p.css; li.append(i, p.name + (p.id === Net.me ? ' (you)' : '')); li.classList.toggle('me', p.id === Net.me); return li; }));
   el.classList.remove('bye'); el.hidden = false; const my = ++vsAt; Snd.play('boom', .55, 1.25, .45); setTimeout(() => my === vsAt && el.classList.add('bye'), VS_MS - 300); setTimeout(() => { if (my === vsAt) el.hidden = true; }, VS_MS);
 }
 const noVs = () => { vsAt++; $('vs').hidden = true; };
@@ -441,7 +441,7 @@ function follow() { // take over the newest state of the room
   R.st = [...b]; Net.set({ st: R.st }); if (b[1] === 1 && !first) begin(b[0]); else if (b[1] === 2 && R.in === b[0] && playing) finish(); R.ui = '';
 }
 function tally(now) {
-  if (!R.in) return; const here = [{ id: Net.me, name: set.name || 'Aap', k: R.k, f: R.f, u: R.u, tm: R.team, me: true }, ...R.list.filter(p => p.in === R.in)], took = {};
+  if (!R.in) return; const here = [{ id: Net.me, name: set.name || 'You', k: R.k, f: R.f, u: R.u, tm: R.team, me: true }, ...R.list.filter(p => p.in === R.in)], took = {};
   for (const p of here) { R.tm[p.id] ??= p.tm; R.past.set(p.id, { id: p.id, name: p.name, k: p.k, f: p.f, u: p.u, me: p.me }); } // teams are fixed for the round; what a player did still counts after they leave
   const ids = new Set(here.map(p => p.id)), all = [...R.past.values()].map(p => ({ ...p, tm: R.tm[p.id], left: !ids.has(p.id) })), hits = (p, id) => R.tm[id] && R.tm[id] !== p.tm; // own team takes no damage
   for (const p of all) for (const id in p.k) if (hits(p, id)) took[id] = (took[id] || 0) + p.k[id];
@@ -450,7 +450,7 @@ function tally(now) {
   for (const v of R.table) if (!v.hp) { const c = all.filter(p => p.k[v.id] && hits(p, v.id)), l = c.filter(p => p.f[v.id]), by = (l.length ? l : c).sort((a, b) => b.k[v.id] - a.k[v.id] || (a.id < b.id ? -1 : 1))[0]; const t = by && R.table.find(q => q.id === by.id); if (t) { t.kills++; R.score[t.tm]++; v.by = by.id; } }
   const me = R.table[0], sig = R.table.map(p => p.id + p.hp + p.name + p.kills + p.left).join();
   if (me.hp !== R.hp || R.sig !== sig) { R.sig = sig; R.hp = me.hp; foes = R.table.slice(1).filter(p => !p.left).map(p => ({ id: p.id, name: p.name, css: p.css, tm: p.tm, hp: p.hp })); drawBoard(); drawLife(me.hp); if (!playing) results(); }
-  if (!me.hp && !dead && playing) { dead = true; holding = false; setScope(false); reloadUntil = 0; $('hud').classList.add('dead'); banner = { t: now, txt: 'Aap out ho gaye', c: '#ff6a70', long: 1 }; Snd.play('kill', .5, .7); buzz([120, 60, 200]); }
+  if (!me.hp && !dead && playing) { dead = true; holding = false; setScope(false); reloadUntil = 0; $('hud').classList.add('dead'); banner = { t: now, txt: 'You are out', c: '#ff6a70', long: 1 }; Snd.play('kill', .5, .7); buzz([120, 60, 200]); }
   // One team left standing? Wait a moment for shots that are still on their way, so that every phone names the same winner.
   if (playing && now - R.from > VS_MS + 2500 && R.both && !(alive('b') && alive('r'))) { R.endAt ||= now + 1300; if (now > R.endAt) { R.st = [R.in, 2]; Net.set({ st: R.st }); finish(); } } else R.endAt = 0;
 }
@@ -461,32 +461,32 @@ function ouch(p, h, now) { // somebody hit me: from which side?
 }
 function roomTick(now) {
   if (!room()) return;
-  if (!Net.code) { if (lobby || playing) { leaveRoom(); say('Room band ho gaya ya connection toot gaya. Dobara judo.'); } return; }
+  if (!Net.code) { if (lobby || playing) { leaveRoom(); say('The room was closed or the connection was lost. Join again.'); } return; }
   if (now - R.read > 45) {
     R.read = now; readRoom(now); follow(); const f = Sense.frame(R.list); if ((f?.by) !== (R.frame?.by)) brain.reframe(); R.frame = f; R.pos = brain.where(R.list, now);
-    for (const p of R.list) { const top = Math.max(0, ...p.h.map(h => h.n)); if (!R.old.has(p.id)) { R.old.set(p.id, top); continue; } for (const h of p.h) if (h.n > R.old.get(p.id) && p.in === R.in && playing) { if (h.v === Net.me) ouch(p, h, now); if (h.fin) feed(`${p.name} ne ${h.v === Net.me ? 'aapko' : (mate(h.v)?.name || 'player') + ' ko'}${h.gun === 9 ? ' grenade se' : ''} out kiya`); } R.old.set(p.id, Math.max(top, R.old.get(p.id))); }
+    for (const p of R.list) { const top = Math.max(0, ...p.h.map(h => h.n)); if (!R.old.has(p.id)) { R.old.set(p.id, top); continue; } for (const h of p.h) if (h.n > R.old.get(p.id) && p.in === R.in && playing) { if (h.v === Net.me) ouch(p, h, now); if (h.fin) feed(`${p.name} took out ${h.v === Net.me ? 'you' : mate(h.v)?.name || 'a player'}${h.gun === 9 ? ' with a grenade' : ''}`); } R.old.set(p.id, Math.max(top, R.old.get(p.id))); }
     if (playing) for (const p of R.list) if (p.in === R.in) for (const q of p.g) if (!R.gs.has(p.id + q.key)) { R.gs.add(p.id + q.key); if (q.age < FUSE.s + FOG_MS) incoming(p, q, now); }
     if (playing || !$('end').hidden) tally(now); if (playing) roomMap(now); if (lobby) { if (R.auto) autoTeam(now); drawLobby(); }
   }
   if (now - R.sent > 80 && viewing()) { R.sent = now; const s = brain.shared(Sense.heading(), R.frame), i = v => v == null ? null : Math.round(v * 1000); Net.set({ a: i(s.az), q: i(s.s), x: source === 'cam' && Sense.on ? [lean.x, lean.y, lean.s].map(v => Math.round(v * 100)) : null, m: Math.round(now), z: brain.report(now).map(q => [q.id, Math.round(q.p * 100), i(q.az), Math.round(q.d * 100), Math.round(q.t)]) }); }
 }
 function drawLobby() {
-  const who = track ? (track.who ? mate(track.who)?.name || 'Player' : 'Player') + ', ' + Math.round(track.d) + ' m' : 'koi nahi', host = isHost(), n = R.list.filter(p => p.cam).length;
+  const who = track ? (track.who ? mate(track.who)?.name || 'Player' : 'Player') + ', ' + Math.round(track.d) + ' m' : 'nobody', host = isHost(), n = R.list.filter(p => p.cam).length;
   const busyNow = R.st[1] === 1 && R.in !== R.st[0], sig = JSON.stringify([R.list.map(p => [p.id, p.name, p.css, p.sync, p.sen, p.tm, known(p.id).length > 0]), R.team, host, n, Sense.on, Sense.synced, busyNow, Net.up, set.shirt]);
   if ($('seen').textContent !== who) $('seen').textContent = who; if (sig === R.ui) return; R.ui = sig;
   $('roomCode').textContent = Net.code.toUpperCase(); $('invite').hidden = Net.kind !== 'server';
-  const state = p => !p.sen ? 'sensor nahi, color se pehchan' : p.sync ? 'disha set' : 'disha baaki';
-  $('people').replaceChildren(...[{ id: Net.me, name: set.name + ' (aap)', css: shirtOf(set.shirt).css, sync: Sense.synced, sen: Sense.on, tm: R.team }, ...R.list].sort((a, b) => (a.tm > b.tm) - (a.tm < b.tm)).map(p => { const li = document.createElement('li'), i = document.createElement('i'), b = document.createElement('b'), s = document.createElement('span'); li.style.setProperty('--c', TEAM[p.tm].css); i.style.background = p.css; b.textContent = p.name; s.textContent = state(p); li.append(i, b, s);
-    if (p.id !== Net.me) { const g = document.createElement('button'), ok = known(p.id).length > 0; g.className = 'tag' + (ok ? ' done' : ''); g.textContent = ok ? 'Set \u2713' : 'Set karo'; g.setAttribute('aria-label', p.name + (ok ? ' set hai, dobara set karo' : ' ko set karo')); g.onclick = () => openTag(p.id); li.append(g); } return li; }));
+  const state = p => !p.sen ? 'no sensor, known by color' : p.sync ? 'direction set' : 'direction missing';
+  $('people').replaceChildren(...[{ id: Net.me, name: set.name + ' (you)', css: shirtOf(set.shirt).css, sync: Sense.synced, sen: Sense.on, tm: R.team }, ...R.list].sort((a, b) => (a.tm > b.tm) - (a.tm < b.tm)).map(p => { const li = document.createElement('li'), i = document.createElement('i'), b = document.createElement('b'), s = document.createElement('span'); li.style.setProperty('--c', TEAM[p.tm].css); i.style.background = p.css; b.textContent = p.name; s.textContent = state(p); li.append(i, b, s);
+    if (p.id !== Net.me) { const g = document.createElement('button'), ok = known(p.id).length > 0; g.className = 'tag' + (ok ? ' done' : ''); g.textContent = ok ? 'Set \u2713' : 'Set'; g.setAttribute('aria-label', (ok ? 'Set again: ' : 'Set ') + p.name); g.onclick = () => openTag(p.id); li.append(g); } return li; }));
   const nb = R.list.filter(p => p.tm === 'b').length + (R.team === 'b'), nr = R.list.length + 1 - nb, bare = !nb ? 'Blue' : !nr ? 'Red' : '';
   for (const [id, t, c] of [['teamB', 'b', nb], ['teamR', 'r', nr]]) { $(id).textContent = `${TEAM[t].name} team (${c})`; $(id).setAttribute('aria-pressed', R.team === t); }
-  $('mark').hidden = !Sense.on; $('mark').textContent = Sense.synced ? 'Disha dobara set karo' : 'Disha set karo'; $('mark').classList.toggle('done', Sense.synced);
-  $('begin').hidden = !host || busyNow; $('begin').disabled = !n || !!bare; $('roomTip').textContent = !Net.up ? 'Connection toot gaya, dobara jud rahe hain.' : busyNow ? 'Match chal raha hai. Agle round mein aap khel paoge.' : !n ? 'Doston ka intezaar. Woh yahi page khol kar is code se judenge.' : bare ? `${bare} team khaali hai. Kisi ek ko us team mein jaana hoga.` : R.list.some(p => !known(p.id).length) ? 'Har dost ko ek baar "Set karo". Phir raaste ke doosre logon par frame nahi aayega.' : host ? '' : `${R.list[0].name} match shuru karega.`; $('roomTip').hidden = !$('roomTip').textContent;
+  $('mark').hidden = !Sense.on; $('mark').textContent = Sense.synced ? 'Set direction again' : 'Set direction'; $('mark').classList.toggle('done', Sense.synced);
+  $('begin').hidden = !host || busyNow; $('begin').disabled = !n || !!bare; $('roomTip').textContent = !Net.up ? 'Connection lost, joining again.' : busyNow ? 'A match is running. You can play in the next round.' : !n ? 'Waiting for friends. They open this page and join with this code.' : bare ? `${bare} team is empty. Somebody has to switch to it.` : R.list.some(p => !known(p.id).length) ? 'Tap "Set" once for every friend. Then nobody else on the street gets a frame.' : host ? '' : `${R.list[0].name} starts the match.`; $('roomTip').hidden = !$('roomTip').textContent;
 }
 function drawRooms() {
-  const l = Net.rooms, k = Net.kind; $('roomsLab').textContent = k === 'server' ? 'Isi Wi-Fi ke rooms' : 'Khule rooms';
-  $('rooms').replaceChildren(...l.map(r => { const b = document.createElement('button'), s = document.createElement('b'), t = document.createElement('span'); s.textContent = (Net.clean(r.name) || 'Dost') + ' ka room'; t.textContent = r.live ? `${r.n}/6, match chal raha hai` : `${r.n}/6`; b.append(s, t); b.disabled = r.n >= Net.MAX; b.onclick = () => enterRoom(r.code); return b; }));
-  $('roomsNone').hidden = l.length > 0; $('roomsNone').textContent = k === 'none' ? 'Room yahan nahi khul raha. Page ko Chrome ya Safari mein login karke kholo.' : k ? 'Abhi koi room khula nahi hai.' : 'Jud rahe hain...'; $('make').disabled = $('go').disabled = !Net.up;
+  const l = Net.rooms, k = Net.kind; $('roomsLab').textContent = k === 'server' ? 'Rooms on this Wi-Fi' : 'Open rooms';
+  $('rooms').replaceChildren(...l.map(r => { const b = document.createElement('button'), s = document.createElement('b'), t = document.createElement('span'); s.textContent = 'Room of ' + (Net.clean(r.name) || 'a friend'); t.textContent = r.live ? `${r.n}/6, match running` : `${r.n}/6`; b.append(s, t); b.disabled = r.n >= Net.MAX; b.onclick = () => enterRoom(r.code); return b; }));
+  $('roomsNone').hidden = l.length > 0; $('roomsNone').textContent = k === 'none' ? 'Rooms do not work here. Open the page in Chrome or Safari and sign in.' : k ? 'No open room right now.' : 'Connecting...'; $('make').disabled = $('go').disabled = !Net.up;
 }
 Net.on('list', drawRooms); Net.on('state', () => { drawRooms(); R.ui = ''; });
 /* The same map on all phones: what others took is gone here too, their walls stand here too, and the damage of all counts together. */
@@ -554,7 +554,7 @@ const spotOf = p => { // where on the map is the person in view?
 };
 function dent(h, g, t) { // a bullet in the cover
   const { c, at, n } = h.c, k = g.big && !g.pellets ? 1.5 : 1, soft = c.kind === 'sand' || c.kind === 'hesco'; (field.holes ||= []).push({ key: c.key, at, n, s: (c.kind === 'sand' ? .05 : soft ? .065 : .07) * k * rnd(.85, 1.2), t }); if (field.holes.length > 70) field.holes.shift();
-  const q = clamp(2.6 / Math.max(1, h.c.t) + .35, .4, 1.2); burst(h.at, q * k, { star: c.kind === 'barrel' ? 70 : 34, puffs: soft ? 9 : 7, sparks: c.kind === 'barrel' ? 16 : soft ? 2 : 6, chips: soft ? 5 : 9, size: 26, last: .8, color: { sand: '#c8ab7c', hesco: '#b7a37c', crate: '#a98a62', barrel: '#a8463c' }[c.kind] || '#c9c3ba', chip: { sand: '#8e744c', crate: '#7a5a38', barrel: '#7c2a22' }[c.kind] || '#8d857c' }); Snd.play(c.kind === 'barrel' ? 'hit0' : 'thud', clamp(.75 - h.c.t / 26, .2, .7), c.kind === 'barrel' ? 1.3 : 1);
+  const q = clamp(2.6 / Math.max(1, h.c.t) + .35, .4, 1.2); burst(h.at, q * k, { star: c.kind === 'barrel' ? 70 : 34, puffs: soft ? 9 : 7, sparks: c.kind === 'barrel' ? 16 : soft ? 2 : 6, chips: soft ? 5 : 9, size: 26, last: .8, color: { sand: '#c8ab7c', hesco: '#b7a37c', crate: '#a98a62', box: '#a98a62', desk: '#a98a62', barrel: '#a8463c' }[c.kind] || '#c9c3ba', chip: { sand: '#8e744c', crate: '#7a5a38', box: '#7a5a38', desk: '#7a5a38', barrel: '#7c2a22' }[c.kind] || '#8d857c' }); Snd.play(c.kind === 'barrel' ? 'hit0' : 'thud', clamp(.75 - h.c.t / 26, .2, .7), c.kind === 'barrel' ? 1.3 : 1);
 }
 function hurtCover(c, d, t) { // crates, barrels and sandbags break. In a room the damage of all players counts together
   if (!c.hard || c.dead) return; c.mine = (c.mine || 0) + d; c.hurt += d; if (room()) { R.wd[c.key] = Math.round(c.mine); const k = Object.keys(R.wd); if (k.length > 12) delete R.wd[k[0]]; Net.set({ wd: { ...R.wd } }); } if (c.hurt >= c.hard) breakCover(c, t, true);
@@ -577,7 +577,7 @@ function layWall(t) { // my own sandbags, right in front of me
 let tight = 0, openAt = 0, tellAt = Infinity; // tight: until when this counts as a small place. openAt: at the start everything waits for the first look, but not for long
 const sorted = () => !room() && source === 'cam' && Walls.ready && !!field, inShot = (az, el, F, A) => { const p = Sense.proj([Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el)], F, A), w = cam.videoWidth, h = cam.videoHeight; return !!p && Math.abs(p[0]) < w * .47 && Math.abs(p[1]) < h * .47; };
 function unsorted(t) { // is there something in view that no look has sorted yet?
-  if (!sorted()) return false; const A = Sense.axes(picTime()), F = focal * Math.max(cam.videoWidth, cam.videoHeight); return !!A && [...field.items, ...field.cover].some(q => !q.fit && !q.own && !q.dead && inShot(Math.atan2(q.x - lean.x, q.y - lean.y), -.12, F, A));
+  if (!sorted()) return false; const A = Sense.axes(picTime()), F = focal * Math.max(cam.videoWidth, cam.videoHeight); return !!A && [...field.items, ...field.cover].some(q => !q.fit && !q.own && !q.dead && q.on == null && inShot(Math.atan2(q.x - lean.x, q.y - lean.y), -.12, F, A));
 }
 function sortPlaces(A, me, t) {
   if (!sorted() || !Walls.map || !A) return; const F = focal * Math.max(cam.videoWidth, cam.videoHeight), mid = Sense.az(A.f), near = Math.min(...[-.3, -.15, 0, .15, .3].map(a => Walls.ahead(mid + a))); if (near < 5) tight = t + 45000; openAt = 0;
@@ -585,44 +585,55 @@ function sortPlaces(A, me, t) {
   const late = (q, near, far) => { const first = !q.fit; q.fit ||= 1; if (!(first ? near : far)) { q.off = 0; return false; } q.off = (q.off || 0) + 1; return first || q.off > 1; }; // what was sorted before moves only if two looks agree that it is far behind the wall
   for (const c of stands) { // cover first: at most three close by, and never so close that nobody can get past
     if (c.own) continue; const [a, d] = way(c); if (!inShot(a, -.12, F, A)) continue; const [w, , dp] = Loot.SIZE[c.kind], h = Math.atan(w / 2 / d), wall = Math.min(Walls.ahead(a), Walls.ahead(a - h), Walls.ahead(a + h)); if (!late(c, wall < d + dp / 2 + .2, wall < d - .4)) continue;
-    const least = c.kind === 'barrel' ? 1.7 : c.kind === 'barrier' ? 2.1 : 2.5, few = stands.filter(o => o !== c && o.fit && !o.dead && way(o)[1] < 4).length < 3; let spot = null; if (few) for (const o of [0, .22, -.22, .45, -.45]) {
+    const least = { barrel: 1.7, barrier: 2.1, box: 1.6, desk: 1.9 }[c.kind] || 2.5, few = stands.filter(o => o !== c && o.fit && !o.dead && way(o)[1] < 4).length < 3; let spot = null; if (few) for (const o of [0, .22, -.22, .45, -.45]) {
       const b = a + o; if (spot || !inShot(b, -.12, F, A)) continue; const e = Math.atan(w / 2 / 2.4), m = Math.min(d, Math.min(Walls.ahead(b), Walls.ahead(b - e), Walls.ahead(b + e)) - dp / 2 - .3), x = me.x + Math.sin(b) * m, y = me.y + Math.cos(b) * m; if (m > least && free(x, y, w / 2 + .3, c)) spot = [x, y, b]; }
     if (spot) { c.x = spot[0]; c.y = spot[1]; c.r = -spot[2] + (Loot.rnd(field.seed, c.i, 77) - .5) * .4; c.up = t; c.moved = true; c.off = 0; c.fit = 2; } else { c.dead = t; c.fold = true; }
   }
   for (const q of [...field.items]) {
-    const [a, d] = way(q); if (!inShot(a, -.12, F, A)) continue; const wall = Walls.ahead(a, .07), crowd = !q.fit && t < tight && d < 5 && !free(q.x, q.y, .7, q); if (!late(q, wall < d + .35 || crowd, wall < d - .4)) continue;
+    if (q.on != null) { q.fit = 1; continue; } const [a, d] = way(q); if (!inShot(a, -.12, F, A)) continue; const wall = Walls.ahead(a, .07), crowd = !q.fit && t < tight && d < 5 && !free(q.x, q.y, .7, q); if (!late(q, wall < d + .35 || crowd, wall < d - .4)) continue;
     const far = Math.max(1.3, Math.min(wall - .45, d)), room1 = /^g/.test(q.type) ? 1.1 : .9; let spot = null; for (const k of [1, .82, .66]) for (const o of [0, .16, -.16, .32, -.32]) { const m = far * k, b = a + o; if (spot || m < 1.25 || Walls.ahead(b, .07) < m + .3) continue; const x = me.x + Math.sin(b) * m, y = me.y + Math.cos(b) * m; if (free(x, y, room1, q)) spot = [x, y]; }
     if (spot) { [q.x, q.y] = spot; q.d = Math.hypot(q.x - lean.x, q.y - lean.y); q.born = t; q.off = 0; q.fit = 2; } else field.away(q, t); // no room for it now: it comes later
   }
 }
 function waiting(t) { // called in every frame
-  if (!sorted()) { for (const q of [...(field?.items || []), ...(field?.cover || [])]) q.wait = false; return; } const w = t < tight || t < openAt; for (const q of field.items) { const n = w && !q.fit; if (q.wait && !n && q.fit !== 2) q.born = t; q.wait = n; } for (const c of field.cover) { const n = w && !c.fit && !c.own && !c.dead; if (c.wait && !n && c.fit !== 2) c.up = t; c.wait = n; }
+  if (!sorted()) { for (const q of [...(field?.items || []), ...(field?.cover || [])]) q.wait = false; return; } const w = t < tight || t < openAt; for (const q of field.items) { if (q.on != null) continue; const n = w && !q.fit; if (q.wait && !n && q.fit !== 2) q.born = t; q.wait = n; } for (const c of field.cover) { const n = w && !c.fit && !c.own && !c.dead; if (c.wait && !n && c.fit !== 2) c.up = t; c.wait = n; }
 }
-/* Picking up: hold the crosshair on a thing on the ground, the ring fills, and it is in the bag; the closer, the quicker. Who stands on it gets it
-   at once. A tap on it works too, and swaps the gun if there is no room for one more. */
-const WHY_NOT = { full: 'Bag mein jagah nahi', have: 'Yeh pehle se hai', slots: 'Jagah nahi: bada bag dhoondo, ya gun par tap karke badlo' };
-function lootTick(t, dt) {
-  if (!field) return; field.tick(lean, t, room() ? null : kit, gun); field.sweep(t); waiting(t); if (stats.loot) tellAt = Infinity; else if (t > tellAt && limited() && gear?.ready && !needS(t)) { tellAt = Infinity; hint('Loot zameen par hai: us par crosshair rakho', 3600); } if (!limited() || !gear?.ready) return; for (const q of field.items) q.focus = Math.max(0, (q.focus || 0) - dt * 6);
-  const blocked = dead || needS(t) || holding || arm || healUntil || (person && !coverAt([W / 2, H / 2], person.d) && onBody([W / 2, H / 2], person)); let best = null, top = 1; const v = eyeView();
-  if (!blocked) for (const q of field.items) { if (q.d > 11 || q.wait) continue; const near = q.d < 1.1, s = onMap(q.x, q.y, .2); if (!near && (!s || coverAt(s, q.d - .5))) continue; const o = (near ? .2 * q.d : Math.hypot(s[0] - W / 2, s[1] - H / 2) / Math.max(44, .42 * v.F / s[2])) * (gather?.q === q ? .62 : 1); if (o < top) { top = o; best = { q, s }; } } // what I am picking up already stays in focus
-  if (!best) { if (gather && (gather.p -= dt * 2) <= 0) gather = null; return; } const { q, s } = best; q.focus = Math.min(1, q.focus + dt * 12); if (gather?.q !== q) gather = { q, p: 0, t }; gather.s = s; gather.seen = t;
-  const can = gather.can = Loot.take(kit, q.type, gun); if (!can.ok) { gather.p = 0; swapFor = can.why === 'slots' ? q : null; if (t - gather.t > 350) hint(WHY_NOT[can.why], 400); return; }
-  gather.p += dt * 1000 / (q.d < 1.3 ? 300 : 380 + 175 * q.d); if (gather.p >= 1) pocket(q, t);
+/* Picking up: walk up to a thing until the hand can reach it. Then a hand appears on it; a tap on the thing or on the hand button takes it.
+   ARM: metres from the phone to the thing. In the drawn range nobody can walk, so there the things come to the hand. */
+const ARM = 1.85, WHY_NOT = { full: 'No room in the bag', have: 'You already have this', slots: 'No room: find a bigger bag' };
+let handy = null, lowGun = 0; // handy: the thing my hand could take now: { q, s: its spot on the screen, can }. lowGun: the gun is held lower while something lies in front of me
+const armTo = q => Math.hypot(q.d, eyeView().eye - (q.z || 0) - .15), inReach = q => source === 'demo' ? q.d < 7 : armTo(q) < ARM + blindReach();
+const blindReach = () => clamp((performance.now() - Walk.seen - 2500) / 1500, 0, 1) * 1.6; // dark or plain ground: the place on the map is only a guess, so the arm is longer
+function lootTick(t) {
+  handy = null; if (!field) return; field.tick(lean, t, room() ? null : kit, gun); field.sweep(t); waiting(t); if (stats.loot) tellAt = Infinity; else if (t > tellAt && limited() && gear?.ready && !needS(t)) { tellAt = Infinity; hint('Loot lies around you: walk up to it', 3600); } if (!limited() || !gear?.ready) return;
+  for (const q of field.items) q.focus = 0; if (gather) { if (dead || (!gather.got && !field.items.includes(gather.q))) gather = null; else { grabbing(t); return; } } if (dead || needS(t) || arm || healUntil || scoped) return;
+  let top = 1e9; for (const q of field.items) { if (q.wait || q.d > 7 || !inReach(q)) continue; const s = onMap(q.x, q.y, (q.z || 0) + .12), near = q.d < .8; if (!near && (!s || s[0] < -20 || s[1] < -20 || s[0] > W + 20 || s[1] > H + 40 || coverAt(s, q.d - .5))) continue; const off = s ? Math.hypot(s[0] - W / 2, s[1] - H / 2) : H * .5, o = off + armTo(q) * 60; if (o < top && (source === 'cam' || off < 110)) { top = o; handy = { q, s }; } }
+  if (handy) { handy.can = Loot.take(kit, handy.q.type, gun); handy.q.focus = handy.can.ok ? 1 : 0; if (!taught) { taught = true; hint('Tap it to pick it up', 2600); } }
 }
+let taught = false;
+function takeIt(q, t) { // the hand goes out
+  if (!playing || dead || gather || arm || needS(t)) return; const can = Loot.take(kit, q.type, gun), swap = !can.ok && can.why === 'slots'; if (!can.ok && !swap) return hint(WHY_NOT[can.why], 1500);
+  holding = false; healUntil = 0; if (reloadUntil) { reloadUntil = 0; drawAmmo(); } if (scoped) setScope(false); gather = { q, t, swap, got: false }; nextShot = Math.max(nextShot, t + 700); Snd.play('throw', .35, 1.25); buzz(12); if ($('map').hidden === false) $('map').hidden = true;
+}
+function grabbing(t) {
+  const h = gather, s = t - h.t; if (!h.felt && s >= gear.GRIP) { h.felt = true; Snd.play('grab', .9); buzz([16, 22, 30]); }
+  if (!h.got && s >= gear.GRIP + 230) { h.got = true; h.swap ? swapGun(h.q, t) : pocket(h.q, t); } if (s >= gear.HOME + 60) gather = null;
+}
+const reaching = t => { if (!gather || !gear) return 0; const s = t - gather.t, e = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }; return e(s / 240) * (1 - e((s - gear.HOME + 160) / 260)); }; // 0 to 1: how far the gun has made room
 function pocket(q, t) { // it is mine
-  gather = null; field.gone(q.key, t); const r = Loot.take(kit, q.type, gun, true); if (!r.ok) return; if (room() && q.key >= 0) { R.t.push(q.key); Net.set({ t: R.t.slice(-120) }); }
-  Snd.play('grab', .9); buzz([18, 25, 34]); hint(q.type === 'ammo' ? (r.n > 0 ? '+' + r.n + ' goliyan' : 'Goliyan') : Loot.NAME[q.type], 1500); stats.loot = (stats.loot || 0) + 1; if (r.gun) { ammo[r.gun] = GUNS[r.gun].mag; if (!gun || !rounds(gun)) pick(r.gun); }
+  field.gone(q.key, t); const r = Loot.take(kit, q.type, gun, true); if (!r.ok) return; if (room() && q.key >= 0) { R.t.push(q.key); Net.set({ t: R.t.slice(-120) }); }
+  Snd.play('zip', .5, 1.3); hint(q.type === 'ammo' ? (r.n > 0 ? '+' + r.n + ' rounds' : 'Ammo') : Loot.NAME[q.type], 1500); stats.loot = (stats.loot || 0) + 1; if (r.gun) { ammo[r.gun] = GUNS[r.gun].mag; if (!gun || !rounds(gun)) pick(r.gun); }
   if (/^bag/.test(q.type)) banner = { t, txt: 'Bag level ' + kit.level, c: '#ffd98a' }; if (q.type === 'ammo' && !ammo[gun] && !reloadUntil) reload(); drawNades(); drawGuns();
 }
 function swapGun(q, t) { // the big gun in hand goes down, the other one comes up
-  const old = gun || kit.guns.find(i => i); if (!old || !/^g/.test(q.type)) return; kit.guns = kit.guns.filter(i => i !== old); kit.spare[old] = 0; const a = facing() ?? 0; field.items.push({ key: -Math.floor(t) - 1, slot: -1, gen: 0, type: 'g' + old, x: q.x, y: q.y, r: q.r, born: t, d: q.d }); if (gun === old) gun = 0; reloadUntil = 0; pocket(q, t); void a;
+  const old = gun || kit.guns.find(i => i); if (!old || !/^g/.test(q.type)) return; kit.guns = kit.guns.filter(i => i !== old); kit.spare[old] = 0; field.items.push({ key: -Math.floor(t) - 1, slot: -1, gen: 0, type: 'g' + old, x: q.x, y: q.y, z: q.z || 0, on: q.on ?? null, laid: true, fit: 1, r: q.r + .6, born: t, d: q.d }); if (gun === old) gun = 0; reloadUntil = 0; pocket(q, t);
 }
-function tapLoot(x, y, t) { // was the finger on a thing on the ground?
-  if (!field || !gear?.ready || !limited()) return false; let best = null, top = 1; const F = eyeView().F; for (const q of field.items) { if (q.d > 10 || q.wait) continue; const s = onMap(q.x, q.y, .25); if (!s || coverAt(s, q.d - .5)) continue; const o = Math.hypot(s[0] - x, s[1] - y) / Math.max(40, .5 * F / s[2]); if (o < top) { top = o; best = q; } }
-  if (!best) return false; const c = Loot.take(kit, best.type, gun); if (c.ok) { if (best.d < 6) pocket(best, t); else hint('Thoda paas jao', 1200); } else if (c.why === 'slots' && best.d < 6) swapGun(best, t); else hint(WHY_NOT[c.why], 1400); return true;
+function tapLoot(x, y, t) { // was the finger on a thing?
+  if (!field || !gear?.ready || !limited() || gather) return false; let best = null, top = 1; const F = eyeView().F; for (const q of field.items) { if (q.d > 10 || q.wait) continue; const s = onMap(q.x, q.y, (q.z || 0) + .2); if (!s || coverAt(s, q.d - .5)) continue; const o = Math.hypot(s[0] - x, s[1] - y) / Math.max(44, .5 * F / s[2]); if (o < top) { top = o; best = q; } }
+  if (!best) return false; if (inReach(best)) takeIt(best, t); else hint(`Go closer (${best.d.toFixed(1)} m)`, 1400); return true;
 }
 function heal(t) { // a medkit takes two seconds, and shooting stops it
-  const hp = room() ? R.hp : my.hp; if (!playing || dead || !kit.med || healUntil || needS(t)) return; if (hp >= HP) return hint('Health poori hai', 1200); holding = false; if (scoped) setScope(false); reloadUntil = 0; healUntil = t + HEAL_MS; Snd.play('zip', .8); buzz([20, 60, 20]); drawAmmo();
+  const hp = room() ? R.hp : my.hp; if (!playing || dead || gather || !kit.med || healUntil || needS(t)) return; if (hp >= HP) return hint('Health is full', 1200); holding = false; if (scoped) setScope(false); reloadUntil = 0; healUntil = t + HEAL_MS; Snd.play('zip', .8); buzz([20, 60, 20]); drawAmmo();
 }
 function healed(t) {
   healUntil = 0; if (!kit.med || dead) return; kit.med--; const n = Math.min(HEAL, HP - (room() ? R.hp : my.hp)); if (n > 0) { if (room()) { R.u += n; Net.set({ u: R.u }); tally(t); } else { my.hp += n; drawLife(my.hp); } marks.push({ at: [W / 2 - 40, H * .62], t, txt: '+' + n, good: 1 }); } Snd.play('heal', .8); buzz([30, 40, 60]); drawNades();
@@ -640,7 +651,7 @@ function enemyTick(t) {
   if (c) { field.holes = [...(field.holes || []).slice(-60), { key: c.c.key, at: c.at, n: c.n, s: .08, t }]; Snd.play('thud', clamp(.8 - c.t / 30, .2, .6), 1, .05); hurtCover(c.c, 34, t); const s = onMap(q.x + dx / l * c.t, q.y + dy / l * c.t, c.at[1]); if (s) burst([s[0], s[1] - 6], clamp(2 / s[2], .3, 1), { star: 0, puffs: 6, sparks: 2, chips: 4, size: 26, last: .7, color: '#c8b393' }); return; }
   const hit = Math.random() < clamp(.60 - l * .022, .22, .5) * (moved > .5 ? .6 : 1); inbound.push({ t, from, to: hit ? [W / 2 + rnd(-50, 50), H * .92] : [W / 2 + (Math.random() < .5 ? -1 : 1) * W * rnd(.35, .8), H * rnd(.2, 1.1)] }); if (inbound.length > 12) inbound.shift();
   if (!hit) return Snd.play('whizz', .55, rnd(.9, 1.15), .03); my.hp = Math.max(0, my.hp - Math.round(rnd(30, 56))); R.hurt.push({ t, az: Math.atan2(-dx, -dy) }); if (R.hurt.length > 4) R.hurt.shift(); shake = Math.min(16, shake + 6); Snd.play('hurt', .8); buzz([50, 25, 40]); drawLife(my.hp);
-  if (!my.hp) { dead = true; my.outs++; my.back = t + 3600; holding = false; healUntil = reloadUntil = 0; setScope(false); $('hud').classList.add('dead'); banner = { t, txt: 'Aap out ho gaye', c: '#ff6a70', long: 1 }; Snd.play('kill', .5, .7); buzz([120, 60, 200]); }
+  if (!my.hp) { dead = true; my.outs++; my.back = t + 3600; holding = false; healUntil = reloadUntil = 0; setScope(false); $('hud').classList.add('dead'); banner = { t, txt: 'You are out', c: '#ff6a70', long: 1 }; Snd.play('kill', .5, .7); buzz([120, 60, 200]); }
 }
 function muzzleOf() { // the end of his rifle on the screen
   const m = gear?.muzzle, v = m && eyeView(); if (!m) return null; const q = [m.x, -m.z, m.y - v.eye]; if (!v.A) return null; const p = Sense.proj(q, v.F, v.A); return p && [p[0] + v.cx, p[1] + v.cy];
@@ -655,27 +666,27 @@ let stare = 0; function oneSoldier(t, dt) {
 /* ---------- play ---------- */
 function reset(src, secs) {
   source = src; playing = true; book.clear(); only = tap = tapFx = other = note = null; hunt = []; $('free').hidden = true; for (const f of figs) f.foe = null; left = secs; Walls.clear(); gun = 0; ammo = GUNS.map(g => g.mag); kit = Loot.kit(); person = track = null; votes = {}; cropK = 1; lost = seen = 0; every = 80;
-  marks = []; shots = []; bits = []; splats = []; holes = []; for (const n of thrown) world?.drop(n); thrown = []; arm = flare = dirt = null; quake = tilt = 0; tone = [1, .86, .88]; guns?.dropNade?.(); Snd.hush(); banner = null; loading = healUntil = 0; steps = []; inbound = []; gather = swapFor = null; my.hp = HP; my.back = my.outs = 0; enemy.next = enemy.left = enemy.fire = 0; newMap(src); empty = false; slow.n = slow.t = 0; slow.fx = .016;
+  marks = []; shots = []; bits = []; splats = []; holes = []; for (const n of thrown) world?.drop(n); thrown = []; arm = flare = dirt = null; quake = tilt = 0; tone = [1, .86, .88]; guns?.dropNade?.(); Snd.hush(); banner = null; loading = healUntil = 0; steps = []; inbound = []; gather = handy = null; my.hp = HP; my.back = my.outs = 0; enemy.next = enemy.left = enemy.fire = 0; newMap(src); empty = false; slow.n = slow.t = 0; slow.fx = .016;
   holding = false; reloadUntil = nextShot = recoil = recoilX = kick = shake = punch = 0; shotAt = -1e9; setScope(false);
   stats = { shots: 0, hits: 0, heads: 0, kills: 0 }; guns?.light(.6); $('hud').classList.remove('dead'); $('hud').classList.toggle('team', room()); drawNades(); $('radar').hidden = $('map').hidden = true; drawLife(HP);
   $('start').hidden = $('end').hidden = true; $('hud').hidden = false; demo.hidden = src === 'cam'; $('feed').replaceChildren(); drawGuns(); drawBoard();
 }
 function start(src) { // one phone only
   dead = lobby = false; foes = set.mode === 'color' ? set.foes.map(id => ({ id, name: colorOf(id).name, css: colorOf(id).css, hp: HP })) : [];
-  layout(set.mode === 'color' ? set.foes : COLORS.map(c => c.id)); reset(src, MATCH_S); Snd.play('rackFwd', .8); if (src === 'demo') feed('Drag karke nishana lagao'); else if (set.mode === 'practice') hint('Kisi ek par crosshair rakho: wahi soldier banega', 4200);
+  layout(set.mode === 'color' ? set.foes : COLORS.map(c => c.id)); reset(src, MATCH_S); Snd.play('rackFwd', .8); if (src === 'demo') feed('Drag to aim'); else if (set.mode === 'practice') hint('Keep the crosshair on one person: he becomes the soldier', 4200);
 }
 const line = (el, rows) => el.replaceChildren(...rows.flatMap(([a, b, c]) => { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; if (c) { x.style.color = y.style.color = c; x.style.fontWeight = 800; } return [x, y]; }));
-const mine = () => [['Headshots', stats.heads], ['Goliyan chali', stats.shots], ['Nishana', (stats.shots ? Math.round(stats.hits / stats.shots * 100) : 0) + '%'], ...(stats.loot ? [['Cheezein mili', stats.loot]] : [])];
+const mine = () => [['Headshots', stats.heads], ['Shots fired', stats.shots], ['Accuracy', (stats.shots ? Math.round(stats.hits / stats.shots * 100) : 0) + '%'], ...(stats.loot ? [['Things found', stats.loot]] : [])];
 function stop(title) {
   $('map').hidden = true;   Snd.hush(); arm = null; for (const n of thrown) world?.drop(n); thrown = [];
   playing = holding = false; setScope(false); closeCam(); demo.hidden = false; layout(COLORS.map(c => c.id)); $('hud').hidden = true; $('end').hidden = false; $('endTitle').textContent = title;
-  line($('stats'), [['Kills', stats.kills], ...(my.outs ? [['Aap out hue', my.outs]] : []), ...mine()]); $('again').textContent = 'Phir se khelo'; $('home').textContent = 'Settings';
+  line($('stats'), [['Kills', stats.kills], ...(my.outs ? [['Times out', my.outs]] : []), ...mine()]); $('again').textContent = 'Play again'; $('home').textContent = 'Settings';
 }
 function finish() { $('map').hidden = true; Snd.hush(); arm = null; noVs(); playing = holding = false; setScope(false); $('hud').hidden = true; $('end').hidden = false; Snd.play('kill', .8); results(); }
 function results() { // drawn again if a late report changes the table
   const w = winner(), order = w === 'r' ? ['r', 'b'] : ['b', 'r'];
-  $('endTitle').textContent = !w ? 'Barabari!' : w === R.team ? 'Aapki team jeet gayi!' : TEAM[w].name + ' team jeet gayi';
-  line($('stats'), [...order.flatMap(t => [[TEAM[t].name + ' team', `${R.score[t]} kill`, TEAM[t].css], ...R.table.filter(p => p.tm === t).sort((a, b) => b.kills - a.kills || b.dealt - a.dealt).map(p => [p.name + (p.me ? ' (aap)' : p.left ? ' (chala gaya)' : ''), `${p.kills} kill, ${Math.round(p.dealt)} damage`])]), ...mine()]); $('again').textContent = 'Room mein wapas'; $('home').textContent = 'Room chhodo';
+  $('endTitle').textContent = !w ? 'Draw!' : w === R.team ? 'Your team wins!' : TEAM[w].name + ' team wins';
+  line($('stats'), [...order.flatMap(t => [[TEAM[t].name + ' team', `${R.score[t]} kills`, TEAM[t].css], ...R.table.filter(p => p.tm === t).sort((a, b) => b.kills - a.kills || b.dealt - a.dealt).map(p => [p.name + (p.me ? ' (you)' : p.left ? ' (left)' : ''), `${p.kills} kills, ${Math.round(p.dealt)} damage`])]), ...mine()]); $('again').textContent = 'Back to the room'; $('home').textContent = 'Leave room';
 }
 function drawBoard() {
   if (room()) for (const [id, t] of [['scoreB', 'b'], ['scoreR', 'r']]) { const l = R.table.filter(p => p.tm === t && !p.left); $(id).querySelector('b').textContent = R.score[t]; $(id).setAttribute('aria-label', `${TEAM[t].name} team ${R.score[t]}`); $(id).querySelector('span').replaceChildren(...l.map(p => { const i = document.createElement('i'); i.classList.toggle('off', !p.hp); return i; })); $(id).classList.toggle('us', R.team === t); }
@@ -686,7 +697,7 @@ const rounds = i => ammo[i] + (limited() ? kit.spare[i] : 1e4), limited = () => 
 const noWorld = e => { console.warn('world', e); flatOnly = true; if (playing) { kit.guns = GUNS.map((_, i) => i); drawGuns(); } };
 function drawGuns() { // one button: the gun in hand. A tap takes the other one; with more than two guns it opens the rack
   const make = (i, act) => { const b = document.createElement('button'), n = document.createElement('span'); b.setAttribute('aria-label', GUNS[i].name); if (icons[i]) { const m = new Image(); m.src = icons[i]; m.alt = ''; m.draggable = false; b.append(m); } else b.append(GUNS[i].name); if (i !== gun) { n.className = 'n'; n.textContent = limited() ? rounds(i) : ''; b.append(n); } b.classList.toggle('dry', !rounds(i)); b.onclick = act; hap(b); return b; };
-  const others = kit.guns.filter(i => i !== gun), rack = document.createElement('div'), b = make(gun, () => { if (others.length < 2) { if (others.length) pick(others[0]); else hint('Doosri gun map par dhoondo'); } else if (rack.childElementCount) rack.replaceChildren(); else { rack.replaceChildren(...others.map(i => make(i, () => pick(i)))); clearTimeout(rackOff); rackOff = setTimeout(() => rack.replaceChildren(), 4000); } }); b.id = 'gunBtn'; rack.id = 'rack'; $('guns').replaceChildren(rack, b);
+  const others = kit.guns.filter(i => i !== gun), rack = document.createElement('div'), b = make(gun, () => { if (others.length < 2) { if (others.length) pick(others[0]); else hint('Find another gun on the map'); } else if (rack.childElementCount) rack.replaceChildren(); else { rack.replaceChildren(...others.map(i => make(i, () => pick(i)))); clearTimeout(rackOff); rackOff = setTimeout(() => rack.replaceChildren(), 4000); } }); b.id = 'gunBtn'; rack.id = 'rack'; $('guns').replaceChildren(rack, b);
   $('nades').style.bottom = ''; $('bag').hidden = !kit.level; $('bag').querySelector('b').textContent = kit.level; $('bag').setAttribute('aria-label', 'Bag level ' + kit.level); drawAmmo();
 }
 let rackOff = 0;
@@ -702,11 +713,11 @@ function reload() {
 }
 const fill = n => { n = Math.min(n, GUNS[gun].mag - ammo[gun]); if (limited()) { n = Math.min(n, kit.spare[gun]); kit.spare[gun] -= n; } ammo[gun] += n; drawAmmo(); };
 function dryGun() { // nothing left for this gun: say so once and take one that still shoots
-  if (rounds(gun)) return; const t = performance.now(); if (!note || t > note.end) hint('Goli khatam! Map se ammo lo', 1800); const o = [...kit.guns].reverse().find(i => rounds(i)); if (o != null) { const g = gun; setTimeout(() => { if (gun === g && !rounds(g)) pick(o); }, 450); }
+  if (rounds(gun)) return; const t = performance.now(); if (!note || t > note.end) hint('Out of ammo! Find some on the map', 1800); const o = [...kit.guns].reverse().find(i => rounds(i)); if (o != null) { const g = gun; setTimeout(() => { if (gun === g && !rounds(g)) pick(o); }, 450); }
 }
 const needS = t => room() && t < R.free;
 function shoot(t) {
-  const g = GUNS[gun]; if (!playing || dead || t < nextShot || needS(t)) return; if (healUntil) healUntil = 0;
+  const g = GUNS[gun]; if (!playing || dead || gather || t < nextShot || needS(t)) return; if (healUntil) healUntil = 0;
   if (reloadUntil) { if (g.pellets && ammo[gun]) { reloadUntil = 0; drawAmmo(); nextShot = t + 200; } return; } // the shotgun may fire with what is in it
   if (!ammo[gun]) { if (!holding || !g.auto || t - nextShot > 260) { Snd.play('dry'); nextShot = t + 260; } rounds(gun) ? reload() : dryGun(); return; }
   nextShot = t + g.gap; shotAt = t; cycleP = 0; ammo[gun]--; stats.shots++; flash = 1; kick = Math.min(1.5, kick + (g.auto ? .5 : 1));
@@ -726,11 +737,11 @@ function meet(p, t) { // practice: the first hit on this person
   if (only) return foeOf(p) === only ? only : null; if (p.fig) return p.fig.foe ||= newFoe();
   const e = p.self.mem ||= book.find({ look: p.self.look, at: null }, t) || book.add({ look: p.self.look, at: null }, t, newFoe()); if (set.mode === 'practice' && track) { e.last = { t, v: null, p: track.mid, px: track.px }; setOnly(e, true); } return e; // from now on he is the one
 }
-function setOnly(e, quiet) { only = e; hunt = []; $('free').hidden = !e; if (quiet && !e) return; hint(e ? 'Soldier mil gaya' : 'Soldier hata diya'); Snd.play('rackFwd', .5, 1.3); buzz(e ? [20, 30, 40] : 20); }
+function setOnly(e, quiet) { only = e; hunt = []; $('free').hidden = !e; if (quiet && !e) return; hint(e ? 'Soldier found' : 'Soldier released'); Snd.play('rackFwd', .5, 1.3); buzz(e ? [20, 30, 40] : 20); }
 function choose(self, z, now) { // a tap on a body: this one and nobody else. Another tap on him lets him go
   self.mem ||= book.add(z, now, newFoe()); if (tapFx) Object.assign(tapFx, { ok: true, end: now + 380 }); tap = null; setOnly(only === self.mem ? null : self.mem);
 }
-function missTap() { if (++tap.n > 3) { if (tapFx) Object.assign(tapFx, { ok: false, end: performance.now() + 380 }); tap = null; hint('Yahan koi insaan nahi dikha'); } }
+function missTap() { if (++tap.n > 3) { if (tapFx) Object.assign(tapFx, { ok: false, end: performance.now() + 380 }); tap = null; hint('Nobody seen there'); } }
 function pointAt(x, y) { // practice: a tap on the picture
   if (!playing || dead) return; const t = performance.now(); if (tapLoot(x, y, t) || set.mode !== 'practice') return; tapFx = { x, y, t, ok: null, end: t + 1500 };
   if (source === 'demo') { const l = bodies.filter(([p]) => p.fig && (hitPart([x, y], p) || Math.hypot(x - p.ms[0], y - p.ms[1]) < p.t)).sort((a, b) => a[1] - b[1])[0]; tapFx.ok = !!l; tapFx.end = t + 380; if (l) { const f = l[0].fig; f.foe ||= newFoe(); setOnly(only === f.foe ? null : f.foe); } return; }
@@ -741,13 +752,13 @@ function land(s, t) { // the bullet arrives, or all the pellets of a shotgun tog
   const { p } = s, g = GUNS[s.gun], gone = p && !p.fig && !track, body = gone ? [] : s.hits.filter(h => h.part), big = !!g.big && !g.pellets, ink = paintCss(); let n = 0; // gone: he is hidden behind a real wall by now
   for (const h of s.hits) { if (h.c) { if (n++ < 5) dent(h, g, t); hurtCover(h.c.c, g.dmg, t); } else if ((!h.part || gone) && n++ < 3) miss(h.at, big, h.wall || !!h.part); }
   if (!body.length) {
-    const at = s.aim, q = only && other && t - other.t < 1000 && onScreen(other.at, other.F, other.A); if (q && Math.hypot(q[0] - at[0], q[1] - at[1]) < other.px * camScale() * 1.3 && !marks.some(m => m.miss && t - m.t < 600)) marks.push({ at, t, txt: 'Yeh target nahi', miss: 1 }); return;
+    const at = s.aim, q = only && other && t - other.t < 1000 && onScreen(other.at, other.F, other.A); if (q && Math.hypot(q[0] - at[0], q[1] - at[1]) < other.px * camScale() * 1.3 && !marks.some(m => m.miss && t - m.t < 600)) marks.push({ at, t, txt: 'Not the target', miss: 1 }); return;
   }
   const at = [0, 1].map(i => body.reduce((a, h) => a + h.at[i], 0) / body.length), part = body.length === 1 ? body[0].part : body.filter(h => h.part === 'head').length > body.length / 2 ? 'head' : 'body', sum = body.reduce((a, h) => a + PART[h.part].x, 0) * (g.pellets ? clamp(1.25 - (p.d || p.fig?.d * 5 || 5) / 26, .3, 1) : 1);
   let f = foeOf(p), why = '';
-  if (room()) { why = !p.who ? 'Pehchan nahi hui' : !f ? 'Is round mein nahi' : f.tm === R.team ? 'Apni team hai!' : f.hp <= 0 ? f.name + ' out hai' : ''; }
-  else if (set.mode === 'color') { why = !p.color ? 'Color saaf nahi' : !f ? colorOf(p.color).name + ' game mein nahi' : f.hp <= 0 ? f.name + ' out hai' : ''; }
-  else if (!(f = meet(p, t))) why = 'Yeh target nahi';
+  if (room()) { why = !p.who ? 'Not recognised' : !f ? 'Not in this round' : f.tm === R.team ? 'Your own team!' : f.hp <= 0 ? f.name + ' is out' : ''; }
+  else if (set.mode === 'color') { why = !p.color ? 'Color not clear' : !f ? colorOf(p.color).name + ' is not playing' : f.hp <= 0 ? f.name + ' is out' : ''; }
+  else if (!(f = meet(p, t))) why = 'Not the target';
   if (why) { burst(at, .8, { star: 60, puffs: 4, sparks: 8, chips: 0, color: '#cfc4c0' }); if (!marks.some(m => m.miss && t - m.t < 600)) marks.push({ at, t, txt: why, miss: 1 }); return; }
   if (f.hp <= 0) return;
   const d = Math.round(g.dmg * sum), size = clamp(p.t / 95, .45, scoped ? 1.3 : 1.7) * (big ? 1.35 : 1);
@@ -766,7 +777,7 @@ function harm(f, d, { part, gun: by, fig, at, t, size }) { // take d off f, tell
     if (fig) fig.fall = t;
     if (f.id === '*') setTimeout(() => { // practice: he is back after a moment, and nobody else has inherited anything
       f.hp = HP; splats = splats.filter(q => q.f !== f); if (fig) { fig.fall = 0; fig.splats = []; fig.foe = null; fig.out = performance.now() + 900; if (only === f) setOnly(null); } else if (only !== f) { book.drop(f); if (track?.self.mem === f) track.self.mem = null; } drawBoard(); }, 1500);
-    else if (!room() && foes.every(o => o.hp <= 0)) { const m2 = foes; setTimeout(() => playing && foes === m2 && stop('Aap jeet gaye'), 1400); }
+    else if (!room() && foes.every(o => o.hp <= 0)) { const m2 = foes; setTimeout(() => playing && foes === m2 && stop('You win'), 1400); }
   }
   drawBoard();
 }
@@ -791,7 +802,7 @@ function where(n) { // the spot on the ground, on the screen now; m = px per met
 }
 const POUCH = { g: 'frag', s: 'smoke' }; function drawNades() { for (const id of ['frag', 'smoke', 'wall', 'med']) { const b = $(id), n = kit[id]; b.disabled = b.hidden = !n; let c = b.querySelector('.n'); if (!c) { c = document.createElement('span'); c.className = 'n'; b.append(c); } c.textContent = n; c.hidden = n < 2; } drawLife(room() ? R.hp : my.hp); }
 function toss(type) { // pull the pin; the arm swings and lets go a moment later
-  const t = performance.now(); if (!playing || dead || arm || !kit[POUCH[type]] || needS(t)) return; kit[POUCH[type]]--; drawNades(); holding = false; if (scoped) setScope(false); reloadUntil = healUntil = 0; drawAmmo();
+  const t = performance.now(); if (!playing || dead || arm || gather || !kit[POUCH[type]] || needS(t)) return; kit[POUCH[type]]--; drawNades(); holding = false; if (scoped) setScope(false); reloadUntil = healUntil = 0; drawAmmo();
   if (source === 'cam') lookWalls(t, true); arm = { type, t }; nextShot = Math.max(nextShot, t + 960); guns?.throwNade(type, t); Snd.play('pin', .9, 1, .17); Snd.play('throw', .8, 1, .36); buzz([0, 190, 22, 200, 35]);
 }
 function launch(type, t) {
@@ -833,7 +844,7 @@ function incoming(p, q, now) { // somebody else threw one: where is it, seen fro
   const y = p.see.find(z => z.id === Net.me && z.az != null), at = R.pos.get(p.id) || (p.x != null && Sense.synced && p.sync ? { x: p.x - lean.x, y: p.y - lean.y } : null) || (y && (v => ({ x: v[0], y: v[1] }))(Fuse.spot(y.az + Math.PI, y.d))), t = now - q.age, n = { type: q.type, t, bang: t + FUSE[q.type], own: false, who: p.id, az: null, sh: false, d: 8, rot: q.key % 628 / 100, hit: 0 };
   if (at && q.az != null && brain.shared(0, R.frame).az != null) { const [x, z] = Fuse.spot(q.az, q.d); n.az = Math.atan2(at.x + x, at.y + z); n.d = Math.max(.6, Math.hypot(at.x + x, at.y + z)); n.sh = true; n.origin = { az: Fuse.wrap(Math.atan2(at.x, at.y) - turnOf()), d: Math.hypot(at.x, at.y) }; pin(n, ownAz(n)); }
   thrown.push(n); feed(`${p.name}: ${q.type === 's' ? 'smoke' : 'grenade'}!`);
-  if (q.type === 'g' && p.tm !== R.team && !dead && (n.az == null || n.d < 7)) { banner = { t: now, txt: 'Grenade! Bhaago!', c: '#ffb347' }; for (const s of [0, .22, .44]) Snd.play('beep', .7, 1.3, s); buzz([40, 60, 40]); }
+  if (q.type === 'g' && p.tm !== R.team && !dead && (n.az == null || n.d < 7)) { banner = { t: now, txt: 'Grenade! Run!', c: '#ffb347' }; for (const s of [0, .22, .44]) Snd.play('beep', .7, 1.3, s); buzz([40, 60, 40]); }
 }
 /* A wall stops the blast. No phone knows the walls, but the camera shows whom they hide: the grenade lies where the thrower was looking,
    so it only harms players the thrower can see, or could see until he turned away. Whoever got behind something before the bang is safe. */
@@ -856,7 +867,7 @@ function bang(n, t) {
   else if (p && blast(inSight()) >= 5) got.push({ f: set.mode === 'color' ? foes.find(o => o.id === p.color) : meet(p, t), m: inSight() });
   if (n.at) { const [x, y] = n.at; shockCover(x, y, t); }
   let any = false; for (const q of got) { const d = blast(q.m); if (!q.f || q.f.hp <= 0 || d < 5) continue; any = true; const seenNow = p && (q.fig ? p.fig === q.fig : !room() || p.who === q.f.id); harm(q.f, d, { part: 'body', gun: 9, fig: q.fig, at: seenNow ? [...p.ms] : s ? [s.x + rnd(-40, 40), s.y - s.m] : [W / 2, H * .4], t, size: 1 }); }
-  if (!any && !n.barrel) feed('Grenade kisi ko nahi laga');
+  if (!any && !n.barrel) feed('Grenade hit nobody');
 }
 const mist = () => sprites.mist ||= (() => { const k = document.createElement('canvas'); k.width = k.height = 192; const g = k.getContext('2d'); for (let i = 0; i < 70; i++) { const a = rnd(0, 6.3), d = Math.sqrt(Math.random()) * 58, r = rnd(16, 38), x = 96 + Math.cos(a) * d, y = 96 + Math.sin(a) * d, v = Math.round(rnd(188, 236)), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${v},${v - 3},${v},.42)`); q.addColorStop(1, `rgba(${v},${v - 3},${v},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); } return k; })();
 function drawThrown(t) {
@@ -879,7 +890,7 @@ function manNow(t) { // the person in view: a soldier, or only somebody who cove
 }
 const plain = p => !(gear?.man && !p.fig && source === 'cam' && gear.ready > 1); // no uniform to see: then a frame marks him
 function drawWorld(t) {
-  if (!world) return; const v = eyeView(); let some = false; world.look(v); if (gear?.ready) { if (playing && field) some = gear.show({ x: lean.x, y: lean.y, turn: turnOf(), items: limited() ? field.items.filter(q => !q.wait) : [], cover: field.cover.filter(c => !c.wait && !c.fold), holes: field.holes || [], man: manNow(t) }, t, v.F); else gear.clear(); }
+  if (!world) return; const v = eyeView(); let some = false; world.look(v); if (gear?.ready) { if (playing && field) some = gear.show({ x: lean.x, y: lean.y, turn: turnOf(), items: limited() ? field.items.filter(q => !q.wait) : [], cover: field.cover.filter(c => !c.wait && !c.fold), holes: field.holes || [], man: manNow(t), hand: gather }, t, v.F); else gear.clear(); }
   const n = viewing() ? worldNow(t) : null; world.draw(n ? n.list : [], t, v, { ...n, amb: tone, gear: some, walls: n?.walls || null });
 }
 function worldNow(t) { // what the 3D world has to draw in this frame
@@ -990,10 +1001,11 @@ function trackTurn(dt) { // how fast is the picture moving right now?
 }
 
 /* ---------- overlay above the gun: scope, crosshair, numbers ---------- */
+const PALM = new Path2D('M10 17.500V8.500a2 2 0 0 1 4 0V15V5.500a2 2 0 0 1 4 0V15V7a2 2 0 0 1 4 0v9v-5.500a2 2 0 0 1 4 0v9.500c0 5.500-3.500 9-8.500 9-4.200 0-6.300-2-8.300-5l-4.300-6.700c-1.200-1.900 1.300-3.800 2.900-2.300z');
 function drawFx(t) {
   cx.clearRect(0, 0, W, H); if (!viewing()) return;
   const x = W / 2 + recoilX, y = H / 2 - recoil, p = person, us = ally(p), part = us || (p && set.mode !== 'practice' && !foeOf(p)) ? null : onBody([x, y], p), sniping = GUNS[gun].glass && eye > .8;
-  if (lobby) { for (const [c, w] of [['rgba(25,10,30,.7)', 6], ['#fff', 3]]) { cx.strokeStyle = c; cx.lineWidth = w; cx.lineCap = 'round'; cx.beginPath(); cx.arc(W / 2, H / 2, 20, 0, 7); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { cx.moveTo(W / 2 + i * 12, H / 2 + j * 12); cx.lineTo(W / 2 + i * 32, H / 2 + j * 32); } cx.stroke(); } if (tag?.on) { cx.strokeStyle = '#7fdc8c'; cx.lineWidth = 6; cx.lineCap = 'butt'; cx.beginPath(); cx.arc(W / 2, H / 2, 20, -1.571, -1.571 + Math.max(.04, tag.n / 6) * 6.283); cx.stroke(); if (t - tag.t > 5000) { tag.on = false; tag.n = 0; tag.look = null; $('tagSet').disabled = false; $('tagTip').textContent = 'Koi saaf nahi dikha. Thoda peeche jao taaki poora shareer camera mein aaye, phir dobara dabao.'; } } return; }
+  if (lobby) { for (const [c, w] of [['rgba(25,10,30,.7)', 6], ['#fff', 3]]) { cx.strokeStyle = c; cx.lineWidth = w; cx.lineCap = 'round'; cx.beginPath(); cx.arc(W / 2, H / 2, 20, 0, 7); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { cx.moveTo(W / 2 + i * 12, H / 2 + j * 12); cx.lineTo(W / 2 + i * 32, H / 2 + j * 32); } cx.stroke(); } if (tag?.on) { cx.strokeStyle = '#7fdc8c'; cx.lineWidth = 6; cx.lineCap = 'butt'; cx.beginPath(); cx.arc(W / 2, H / 2, 20, -1.571, -1.571 + Math.max(.04, tag.n / 6) * 6.283); cx.stroke(); if (t - tag.t > 5000) { tag.on = false; tag.n = 0; tag.look = null; $('tagSet').disabled = false; $('tagTip').textContent = 'Nobody seen clearly. Step back until the whole body is in view, then tap again.'; } } return; }
   if (tapFx) { const q = (t - tapFx.t) / 1000, end = (tapFx.end - t) / 380; if (end <= 0) tapFx = null; else { const r = 24 + 22 * Math.exp(-q * 9) + (tapFx.ok === null ? 2.5 * Math.sin(q * 14) : 0); cx.globalAlpha = Math.min(1, end); for (const [c, w] of [['rgba(25,10,30,.6)', 6], [tapFx.ok === false ? '#ff6a70' : tapFx.ok ? '#7fdc8c' : '#fff', 3]]) { cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); cx.arc(tapFx.x, tapFx.y, r, 0, 7); cx.stroke(); } cx.globalAlpha = 1; } } // where the finger was
   if (dead) { cx.fillStyle = 'rgba(24,8,28,.5)'; cx.fillRect(0, 0, W, H); }
   for (const h of R.hurt) { // red edge, and an arc towards the shooter
@@ -1007,10 +1019,11 @@ function drawFx(t) {
   const aimed = clamp((eye - .72) / .24, 0, 1), glass = GUNS[gun].glass ? aimed : 0; // the crosshair belongs to firing from the hip; behind a sight the sight does the work
   if (glass) drawLens(x, y, !!part, glass);
   else if (aimed && !reloadUntil && !dead) { const red = gun === 1, c = red || part ? '255,48,64' : '255,255,255', q = cx.createRadialGradient(x, y, 0, x, y, red ? 11 : 6); q.addColorStop(0, `rgba(${c},.55)`); q.addColorStop(1, `rgba(${c},0)`); cx.globalAlpha = aimed; cx.fillStyle = q; cx.fillRect(x - 12, y - 12, 24, 24); cx.fillStyle = `rgb(${c})`; cx.beginPath(); cx.arc(x, y, red ? 2.8 : 1.5, 0, 7); cx.fill(); cx.globalAlpha = 1; }
-  else if (!reloadUntil && !dead && !scoped && !healUntil) { const gap = 8 + GUNS[gun].spread * .8 + kick * 10; cx.lineCap = 'round'; for (const [c, w] of [['rgba(25,10,30,.7)', 6], [part ? '#ff4550' : '#fff', 3]]) { cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { cx.moveTo(x + i * gap, y + j * gap); cx.lineTo(x + i * (gap + 13), y + j * (gap + 13)); } cx.moveTo(x, y); cx.lineTo(x, y + .1); cx.stroke(); } }
-  if (gather && t - gather.seen < 220) { // the ring around the thing I am picking up
-    const { q, s, p: k, can } = gather, a = s && q.d >= 1.1 ? clamp(s[0], 40, W - 40) : W / 2, b = s && q.d >= 1.1 ? clamp(s[1], 60, H - 60) : H * .62; cx.lineCap = 'butt'; for (const [c, w, e] of [['rgba(25,10,30,.6)', 8, 1], ['rgba(255,255,255,.35)', 4, 1], [can?.ok ? '#7fdc8c' : '#ff9a5c', 5, can?.ok ? k : 1]]) { cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); cx.arc(a, b, 25, -1.571, -1.571 + clamp(e, 0, 1) * 6.283); cx.stroke(); }
-    cx.font = '600 16px Saira,system-ui,sans-serif'; cx.textAlign = 'center'; cx.lineJoin = 'round'; cx.lineWidth = 5; cx.strokeStyle = 'rgba(25,10,30,.85)'; cx.fillStyle = '#fff'; cx.strokeText(Loot.NAME[q.type], a, b + 46); cx.fillText(Loot.NAME[q.type], a, b + 46); }
+  else if (!reloadUntil && !dead && !scoped && !healUntil && !gather) { const gap = 8 + GUNS[gun].spread * .8 + kick * 10; cx.lineCap = 'round'; for (const [c, w] of [['rgba(25,10,30,.7)', 6], [part ? '#ff4550' : '#fff', 3]]) { cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { cx.moveTo(x + i * gap, y + j * gap); cx.lineTo(x + i * (gap + 13), y + j * (gap + 13)); } cx.moveTo(x, y); cx.lineTo(x, y + .1); cx.stroke(); } }
+  if (handy && !gather) { // my hand can take this now
+    const { q, s, can } = handy, a = clamp(s ? s[0] : W / 2, 44, W - 44), b = clamp(s ? s[1] : H * .7, 70, H - 70), pulse = still ? 0 : .5 + .5 * Math.sin(t / 170), c = can.ok || can.why === 'slots' ? '#7fdc8c' : '#ff9a5c'; cx.fillStyle = 'rgba(25,10,30,.62)'; cx.beginPath(); cx.arc(a, b, 25, 0, 7); cx.fill(); cx.strokeStyle = c; cx.lineWidth = 3.5; cx.beginPath(); cx.arc(a, b, 25 + 5 * pulse, 0, 7); cx.stroke();
+    cx.save(); cx.translate(a - 15, b - 16); cx.scale(.94, .94); cx.lineWidth = 2.2; cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = '#fff'; cx.fillStyle = 'rgba(255,255,255,.22)'; cx.fill(PALM); cx.stroke(PALM); cx.restore();
+    cx.font = '600 16px Saira,system-ui,sans-serif'; cx.textAlign = 'center'; cx.lineJoin = 'round'; cx.lineWidth = 5; cx.strokeStyle = 'rgba(25,10,30,.85)'; cx.fillStyle = '#fff'; const n = Loot.NAME[q.type]; cx.strokeText(n, a, b + 50); cx.fillText(n, a, b + 50); }
   if (healUntil) { const q = clamp(1 - (healUntil - t) / HEAL_MS, 0, 1); cx.lineCap = 'butt'; for (const [c, w, e] of [['rgba(25,10,30,.65)', 11, 1], ['#4fce74', 7, q]]) { cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); cx.arc(W / 2, H / 2, 34, -1.571, -1.571 + e * 6.283); cx.stroke(); } cx.fillStyle = '#fff'; cx.fillRect(W / 2 - 4, H / 2 - 13, 8, 26); cx.fillRect(W / 2 - 13, H / 2 - 4, 26, 8); }
   if (reloadUntil) { const q = clamp(reloadP, 0, 1); cx.lineCap = 'butt'; cx.lineWidth = 6; cx.strokeStyle = 'rgba(25,10,30,.6)'; cx.beginPath(); cx.arc(W / 2, H / 2, 26, 0, 7); cx.stroke(); cx.strokeStyle = '#fff'; cx.lineWidth = 4; cx.beginPath(); cx.arc(W / 2, H / 2, 26, -1.571, -1.571 + q * 6.283); cx.stroke(); }
   marks = marks.filter(m => t - m.t < 800); cx.textAlign = 'left'; cx.lineJoin = 'round';
@@ -1019,8 +1032,8 @@ function drawFx(t) {
     if (!m.miss && !m.good && q < .3) { const o = q * 26; cx.strokeStyle = m.head ? '#ff4550' : '#fff'; cx.lineWidth = 4.5; cx.lineCap = 'round'; cx.beginPath(); for (const i of [-1, 1]) for (const j of [-1, 1]) { cx.moveTo(a + i * (8 + o), b + j * (8 + o)); cx.lineTo(a + i * (22 + o), b + j * (22 + o)); } cx.stroke(); } }
   if (banner) { const q = (t - banner.t) / (banner.long ? 3200 : 1500); if (q >= 1) banner = null; else { const s = still ? 1 : 1 + Math.max(0, 1 - q * 9) * .45; cx.globalAlpha = Math.min(1, (1 - q) * 3); cx.textAlign = 'center'; cx.font = `800 ${Math.min(64, W * .15, W * 2.1 / banner.txt.length) * s}px "Saira Condensed","Arial Narrow",sans-serif`; cx.lineWidth = 9; cx.strokeStyle = 'rgba(25,10,30,.9)'; cx.fillStyle = banner.c; cx.strokeText(banner.txt, W / 2, H * .27); cx.fillText(banner.txt, W / 2, H * .27); } }
   cx.globalAlpha = 1;
-  if (room() && t < R.free && $('vs').hidden) { cx.textAlign = 'center'; cx.lineJoin = 'round'; cx.lineWidth = 9; cx.strokeStyle = 'rgba(25,10,30,.9)'; cx.fillStyle = '#fff'; for (const [s, px, y] of [['Chhup jao!', 46, H * .24], [String(Math.ceil((R.free - t) / 1000)), 96, H * .24 + 92]]) { cx.font = `800 ${px}px "Saira Condensed","Arial Narrow",sans-serif`; cx.strokeText(s, W / 2, y); cx.fillText(s, W / 2, y); } }
-  if (note && t > note.end) note = null; const txt = dead ? my.back ? 'Wapas aa rahe ho...' : 'Aap out ho. Baaki match dekho.' : note ? note.t : us ? 'Apni team' : ''; // only what the picture does not show
+  if (room() && t < R.free && $('vs').hidden) { cx.textAlign = 'center'; cx.lineJoin = 'round'; cx.lineWidth = 9; cx.strokeStyle = 'rgba(25,10,30,.9)'; cx.fillStyle = '#fff'; for (const [s, px, y] of [['Take cover!', 46, H * .24], [String(Math.ceil((R.free - t) / 1000)), 96, H * .24 + 92]]) { cx.font = `800 ${px}px "Saira Condensed","Arial Narrow",sans-serif`; cx.strokeText(s, W / 2, y); cx.fillText(s, W / 2, y); } }
+  if (note && t > note.end) note = null; const txt = dead ? my.back ? 'Coming back...' : 'You are out. Watch the rest.' : note ? note.t : us ? 'Your team' : ''; // only what the picture does not show
   if ($('lock').textContent !== txt) $('lock').textContent = txt;
 }
 
@@ -1028,12 +1041,12 @@ function drawFx(t) {
 let last = performance.now(), slow = { n: 0, t: 0, fx: .016 }, beep = 0, radarAt = 0;
 function frame(t) {
   requestAnimationFrame(frame); const dt = clamp((t - last) / 1000, 0, .1); last = t; t = performance.now(); let p = -1, c = -1;
-  zoom += (zoomTo - zoom) * (1 - Math.exp(-dt * 17)); if (Math.abs(zoom - zoomTo) < .004) zoom = zoomTo; eye += ((scoped ? 1 : 0) - eye) * (1 - Math.exp(-dt * 15)); // eye: how far the eye has moved to the sight
+  const near = playing && !scoped ? 1 + .15 * reaching(t) : zoomTo; zoom += (near - zoom) * (1 - Math.exp(-dt * 17)); if (Math.abs(zoom - near) < .004) zoom = near; // near: I lean in while my hand is out eye += ((scoped ? 1 : 0) - eye) * (1 - Math.exp(-dt * 15)); // eye: how far the eye has moved to the sight
   roomTick(t); if (viewing()) { if (source === 'cam') stride(t); follow2(t, dt); pinned(); } if (viewing() && source === 'cam') { place(t); look(); }
   if (playing) {
     left -= dt; const s = Math.max(0, Math.ceil(left)), ck = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if ($('clock').textContent !== ck) $('clock').textContent = ck;
     if (room()) { const n = Math.ceil((R.free - t) / 1000); if (n !== beep) { if (n > 0 && n < 4) Snd.play('beep', .7); else if (n === 0 && beep === 1) Snd.play('go', .9); beep = n; } }
-    lootTick(t, dt); oneSoldier(t, dt); enemyTick(t); if (healUntil && t > healUntil) healed(t);
+    lootTick(t); oneSoldier(t, dt); enemyTick(t); if (healUntil && t > healUntil) healed(t);
     if (reloadUntil) {
       const g = GUNS[gun]; p = 1 - (reloadUntil - t) / (g.pellets ? g.reload * loading / .84 : g.reload);
       for (const [at, name, up, back, roll] of steps) if (reloadP < at && p >= at && !(gun === 0 && (name === 'rackBack' || (name === 'rackFwd' && !empty)))) { Snd.play(name); guns?.jolt(up, back, roll); buzz(name === 'magOut' || name === 'shellIn' ? 10 : 18); if (name === 'shellIn') fill(1); }
@@ -1051,12 +1064,12 @@ function frame(t) {
     trackTurn(dt); const amp = still ? 0 : shake; sx = rnd(-amp, amp); sy = rnd(-amp, amp);
     if (quake > .004) { const q = quake * (still ? .2 : 1), a = t / 1000; sx += q * 20 * (Math.sin(a * 61) * .6 + Math.sin(a * 97 + 1) * .4); sy += q * 24 * (Math.sin(a * 71 + 2) * .6 + Math.sin(a * 113) * .4); tilt = q * .030 * Math.sin(a * 43 + .5); quake *= Math.exp(-dt * 3.4); } else tilt = quake = 0; // the ground shakes
     if (slow.n < 90) { slow.t += dt; if (++slow.n === 90 && slow.t / 90 > .042) { slow.low = true; guns?.low(); world?.slow(); world?.low(); world?.size(W, H); } } // under 24 fps: lighter 3D
-    if (left <= 0) { if (room()) { R.st = [R.in, 2]; Net.set({ st: R.st }); finish(); } else stop('Time khatam'); }
+    if (left <= 0) { if (room()) { R.st = [R.in, 2]; Net.set({ st: R.st }); finish(); } else stop('Time is up'); }
   } else sx = sy = punch = 0;
   if (viewing() && source === 'cam') cam.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) scale(${(zoom * OVER * (1 + punch) * (1 + quake * .09)).toFixed(4)}) rotate(${tilt.toFixed(4)}rad)`;
   if (!demo.hidden) drawDemo(t);
-  drawWorld(t); const g = GUNS[gun]; guns?.draw({ t, dt, gun: playing ? gun : 1, scoped, reload: p, empty, cycle: c, shells: loading, show: playing ? !dead && !healUntil && !(g.glass && eye > .86) : W >= 800 && !$('start').hidden });
-  drawMid(t, dt); drawFx(t); if (playing && t - radarAt > 66) { radarAt = t; drawRadar(t); }
+  lowGun += ((handy && !gather && !holding && source === 'cam' ? 1 : 0) - lowGun) * (1 - Math.exp(-dt * 7)); drawWorld(t); const g = GUNS[gun]; guns?.draw({ t, dt, gun: playing ? gun : 1, scoped, reload: p, empty, cycle: c, shells: loading, grab: reaching(t), low: lowGun, show: playing ? !dead && !healUntil && !(g.glass && eye > .86) : W >= 800 && !$('start').hidden });
+  { const on = playing && !!handy && !gather; if ($('take').hidden === on) $('take').hidden = !on; } drawMid(t, dt); drawFx(t); if (playing && t - radarAt > 66) { radarAt = t; drawRadar(t); }
 }
 size(); requestAnimationFrame(frame);
 Snd.load('assets/', ART, ['boom', 'boomfar', 'pin', 'throw', 'hit0', 'hit1', 'hit2', 'gas']);
@@ -1070,7 +1083,7 @@ lib('https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js').then(() => 
 /* ---------- controls ---------- */
 const say = t => { $('msg').textContent = t; $('msg').hidden = !t; if (t) $('msg').scrollIntoView({ block: 'nearest' }); };
 const ASK = 'rang-strike-ask', later = { set(v) { try { v ? sessionStorage.setItem(ASK, v) : sessionStorage.removeItem(ASK); } catch {} }, get() { try { return Number(sessionStorage.getItem(ASK) || 0); } catch { return 0; } } };
-if (Date.now() - later.get() < 90000) say('Permission mil gayi ho to ab wahi button dobara dabao.'); later.set(0); // allowing the camera can reload the page
+if (Date.now() - later.get() < 90000) say('If you allowed the camera, tap the same button again.'); later.set(0); // allowing the camera can reload the page
 // On a Claude page one question can cover camera and direction sensor; elsewhere the browser asks by itself.
 let perm = null, askFirst = false;
 (async () => { perm = await window.claude?.use?.('permissions') || null; if (!perm?.request) return; const s = await Promise.all(['camera', 'motion'].map(async n => { try { return await perm.state(n); } catch { return null; } })); askFirst = s.some(v => typeof v === 'string' && !['granted', 'denied', 'unavailable'].includes(v)); })().catch(() => {});
@@ -1080,15 +1093,15 @@ async function openEyes() { // camera, direction sensor and detector, all from o
     const s = Sense.start(); await openCam(); await s; later.set(0); $('start').hidden = $('end').hidden = true; await loadModel(); return true;
   } catch (e) {
     console.warn(e); later.set(0); closeCam(); $('load').hidden = true; $('end').hidden = true; $('start').hidden = false;
-    say(e.name === 'NotAllowedError' ? window.claude ? 'Camera nahi khula. Page ko phone ke Chrome ya Safari mein kholo (Claude app mein camera nahi chalta), permission do, phir dobara dabao.' : 'Camera nahi khula. Browser mein is site ko camera ki permission do, phir dobara dabao.'
-      : e.name === 'NotFoundError' ? 'Is device par camera nahi mila.' : e.name === 'NotReadableError' ? 'Camera koi aur app use kar raha hai. Use band karke dobara dabao.' : 'Player detection load nahi hua. Internet check karke dobara dabao.'); return false;
+    say(e.name === 'NotAllowedError' ? window.claude ? 'The camera did not open. Open the page in Chrome or Safari on your phone (the camera does not work inside the Claude app), allow the camera, then tap again.' : 'The camera did not open. Allow the camera for this site in your browser, then tap again.'
+      : e.name === 'NotFoundError' ? 'No camera found on this device.' : e.name === 'NotReadableError' ? 'Another app is using the camera. Close it and tap again.' : 'Player detection did not load. Check your internet and tap again.'); return false;
   }
 }
 async function playCam() { Snd.start(); say(''); $('goCam').disabled = true; try { if (await openEyes()) start('cam'); } finally { $('goCam').disabled = false; } }
 $('goCam').onclick = playCam;
 $('goDemo').onclick = () => { Snd.start(); say(''); start('demo'); };
 $('make').onclick = () => enterRoom(null);
-$('go').onclick = () => { const c = $('code').value.trim().toLowerCase(); if (/^[a-z0-9]{4}$/.test(c)) enterRoom(c); else { say('Room ka 4 akshar ka code likho.'); $('code').focus(); } };
+$('go').onclick = () => { const c = $('code').value.trim().toLowerCase(); if (/^[a-z0-9]{4}$/.test(c)) enterRoom(c); else { say('Enter the 4 character room code.'); $('code').focus(); } };
 $('code').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
 $('mark').onclick = () => { $('lobby').hidden = true; $('aim').hidden = false; };
 $('skip').onclick = () => { $('aim').hidden = true; $('lobby').hidden = false; };
@@ -1096,14 +1109,14 @@ $('set').onclick = () => { $('skip').click(); if (Sense.mark()) { Walk.reset(); 
 $('begin').onclick = () => { if (!isHost() || !R.list.length) return; const r = Math.max(R.st[0], ...R.list.map(p => p.st?.[0] || 0)) + 1; R.st = [r, 1]; begin(r); };
 $('leave').onclick = leaveRoom;
 $('teamB').onclick = () => { R.auto = false; setTeam('b'); }; $('teamR').onclick = () => { R.auto = false; setTeam('r'); };
-for (const q of ['frag', 'smoke', 'wall', 'med', 'scope', 'reload']) hap($(q));
-$('frag').onclick = () => toss('g'); $('smoke').onclick = () => toss('s'); $('wall').onclick = () => layWall(performance.now()); $('med').onclick = () => heal(performance.now());
-$('invite').onclick = async () => { const url = location.origin + '/#' + Net.code; try { if (navigator.share) await navigator.share({ title: 'Rang Strike AR', text: 'Mere room mein aao: ' + Net.code.toUpperCase(), url }); else { await navigator.clipboard.writeText(url); $('invite').textContent = 'Link copy ho gaya'; setTimeout(() => $('invite').textContent = 'Link bhejo', 2000); } } catch {} };
+for (const q of ['frag', 'smoke', 'wall', 'med', 'scope', 'reload', 'take']) hap($(q));
+$('frag').onclick = () => toss('g'); $('smoke').onclick = () => toss('s'); $('take').onclick = () => { if (handy) takeIt(handy.q, performance.now()); }; $('wall').onclick = () => layWall(performance.now()); $('med').onclick = () => heal(performance.now());
+$('invite').onclick = async () => { const url = location.origin + '/#' + Net.code; try { if (navigator.share) await navigator.share({ title: 'Rang Strike AR', text: 'Join my room: ' + Net.code.toUpperCase(), url }); else { await navigator.clipboard.writeText(url); $('invite').textContent = 'Link copied'; setTimeout(() => $('invite').textContent = 'Send link', 2000); } } catch {} };
 $('again').onclick = () => { Snd.start(); if (room()) toLobby(); else source === 'cam' ? playCam() : start('demo'); };
 $('home').onclick = () => { if (room()) return leaveRoom(); $('end').hidden = true; $('start').hidden = false; };
-$('quit').onclick = () => room() ? leaveRoom() : stop('Match khatam');
+$('quit').onclick = () => room() ? leaveRoom() : stop('Match over');
 $('reload').onclick = reload; $('scope').onclick = () => { if (!reloadUntil && !dead) { setScope(!scoped); Snd.play('dry', .4); } };
-$('free').onclick = () => setOnly(null); $('tagBack').onclick = closeTag; $('tagSet').onclick = () => { tag.on = true; tag.n = 0; tag.look = null; tag.t = performance.now(); $('tagSet').disabled = true; $('tagTip').textContent = 'Ruko, dekh raha hoon...'; };
+$('free').onclick = () => setOnly(null); $('tagBack').onclick = closeTag; $('tagSet').onclick = () => { tag.on = true; tag.n = 0; tag.look = null; tag.t = performance.now(); $('tagSet').disabled = true; $('tagTip').textContent = 'Hold still, looking...'; };
 const fire = $('fire');
 fire.addEventListener('pointerdown', e => { e.preventDefault(); try { fire.setPointerCapture(e.pointerId); } catch {} holding = true; shoot(performance.now()); });
 for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) fire.addEventListener(n, () => holding = false);
@@ -1129,15 +1142,15 @@ st.addEventListener('pointerup', () => { if (touch && performance.now() - touch.
 addEventListener('keydown', e => {
   if (!playing) return; const k = e.key.toLowerCase();
   if (k === ' ') { e.preventDefault(); if (!e.repeat) { holding = true; shoot(performance.now()); } }
-  else if (k === 'r') reload(); else if (k === 'e') $('scope').click(); else if (k === 'g') toss('g'); else if (k === 'f') toss('s'); else if (k === 'c') $('wall').click(); else if (k === 'h') $('med').click(); else if (k === 'm') $('radar').click(); else if (/^[1-6]$/.test(k) && kit.guns[+k - 1] != null) pick(kit.guns[+k - 1]);
+  else if (k === 'r') reload(); else if (k === 'e') $('scope').click(); else if (k === 'g') toss('g'); else if (k === 'f') toss('s'); else if (k === 'x') $('take').click(); else if (k === 'c') $('wall').click(); else if (k === 'h') $('med').click(); else if (k === 'm') $('radar').click(); else if (/^[1-6]$/.test(k) && kit.guns[+k - 1] != null) pick(kit.guns[+k - 1]);
   else if (source === 'demo' && k.startsWith('arrow')) { e.preventDefault(); const s = 14 / zoom; panX += k === 'arrowleft' ? s : k === 'arrowright' ? -s : 0; panY += k === 'arrowup' ? s : k === 'arrowdown' ? -s : 0; }
 });
 addEventListener('keyup', e => { if (e.key === ' ') holding = false; });
 document.addEventListener('visibilitychange', () => {
-  holding = false; if (!room()) { if (document.hidden && playing) stop('Match ruk gaya'); return; }
+  holding = false; if (!room()) { if (document.hidden && playing) stop('Match stopped'); return; }
   if (!document.hidden && viewing()) { navigator.wakeLock?.request('screen').catch(() => {}); if (stream && stream.getVideoTracks()[0]?.readyState === 'ended') { stream = null; openCam().catch(e => console.warn(e)); } }
 });
 const hot = window.claude?.hot; hot?.snapshot?.(() => set); hot?.ready?.(d => { useSet(d); $('name').value = set.name; drawSet(); });
-const link = /^#([a-z0-9]{4})$/i.exec(location.hash); if (link && navigator.standalone !== true) { set.mode = 'room'; const c = link[1].toUpperCase(); $('code').value = c; $('roomSet').classList.add('guest'); $('go').textContent = `Room ${c} mein judo`; drawSet(); } // came through a friend's link
+const link = /^#([a-z0-9]{4})$/i.exec(location.hash); if (link && navigator.standalone !== true) { set.mode = 'room'; const c = link[1].toUpperCase(); $('code').value = c; $('roomSet').classList.add('guest'); $('go').textContent = `Join room ${c}`; drawSet(); } // came through a friend's link
 drawRooms(); if (room()) Net.start();
 }

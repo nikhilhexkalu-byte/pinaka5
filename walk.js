@@ -103,6 +103,6 @@ const Walk = (() => {
     return pos;
   }
   return { EYE, LONG, feed, shake,
-    at(t) { const d = clamp((t - last) / 1000, 0, .22); return [pos[0] + vel[0] * d, pos[1] + vel[1] * d]; }, get speed() { return hypot(...vel); }, get pos() { return pos; }, get info() { return info; }, get key() { return key; }, get steps() { return { at: stepAt, gap: stepGap, stride, course }; }, reset() { pos = [0, 0]; vel = [0, 0]; key = null; keys = []; good = 0; last = seenAt = -1e9; course = 0; } };
+    at(t) { const d = clamp((t - last) / 1000, 0, .22); return [pos[0] + vel[0] * d, pos[1] + vel[1] * d]; }, get seen() { return seenAt; }, get speed() { return hypot(...vel); }, get pos() { return pos; }, get info() { return info; }, get key() { return key; }, get steps() { return { at: stepAt, gap: stepGap, stride, course }; }, reset() { pos = [0, 0]; vel = [0, 0]; key = null; keys = []; good = 0; last = seenAt = -1e9; course = 0; } };
 })();
 if (typeof module !== 'undefined') module.exports = Walk;

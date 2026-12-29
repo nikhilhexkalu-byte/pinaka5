@@ -47,21 +47,45 @@ function makeGear(world, K, still) {
     else if (q.type === 'wall') for (const [x, y, z, a] of [[0, 0, -.13, .1], [.03, 0, .15, -.12], [-.02, .14, .01, .3]]) { const o = add('w.sack', mats.wal); o.position.set(x, y, z); o.rotation.y = a; o.scale.setScalar(.8); }
     else { const n = K.real[q.type === 'smoke' ? 'can' : 'frag'].g.clone(true); n.visible = true; n.traverse(o => { o.visible = true; o.castShadow = false; }); n.scale.setScalar(1.9); n.position.y = .13; body.add(n); r = .32; }
     const s = new T.Mesh(lie, flat(world.shade)); s.position.y = .004; s.scale.set(r * (/^g/.test(q.type) ? .42 : 1.15), 1, r * 1.15); s.renderOrder = -2; g.add(s);
-    const map = iconOf(q.type), i = new T.Sprite(new T.SpriteMaterial({ map: map || null, transparent: true, depthWrite: false, toneMapped: false, sizeAttenuation: false })); i.renderOrder = 5; i.visible = !!map; g.add(i); g.position.set(q.x, 0, -q.y); body.rotation.y = q.r; s.rotation.y = q.r; place.add(g); return { g, body, icon: i, shade: s, top: /^g/.test(q.type) ? .34 : q.type === 'bag3' ? .88 : q.type === 'wall' ? .55 : .70, wide: /^g/.test(q.type) };
+    const map = iconOf(q.type), i = new T.Sprite(new T.SpriteMaterial({ map: map || null, transparent: true, depthWrite: false, toneMapped: false, sizeAttenuation: false })); i.renderOrder = 5; i.visible = !!map; g.add(i); g.position.set(q.x, q.z || 0, -q.y); body.rotation.y = q.r; s.rotation.y = q.r; place.add(g); let high = .1; body.children.forEach(o => { const b = o.geometry && (o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox)); if (b) high = Math.max(high, b.max.y * o.scale.y + o.position.y); }); return { g, body, icon: i, shade: s, high, top: /^g/.test(q.type) ? .34 : q.type === 'bag3' ? .88 : q.type === 'wall' ? .55 : .70, wide: /^g/.test(q.type) };
   }
   function showItems(list, t, F) { // F: focal length of the view in px
     const live = new Set(); for (const q of list) {
-      live.add(q.key); let o = items.get(q.key); if (!o) items.set(q.key, o = makeItem(q)); const age = (t - q.born) / 1000, k = still ? 1 : step(0, .35, age), w = q.focus || 0; o.g.visible = q.d < 26; o.g.position.set(q.x, 0, -q.y);
+      live.add(q.key); let o = items.get(q.key); if (!o) items.set(q.key, o = makeItem(q)); const age = (t - q.born) / 1000, k = still ? 1 : step(0, .35, age), w = q.focus || 0; o.g.visible = q.d < 26; o.g.position.set(q.x, q.z || 0, -q.y); o.shade.material.opacity = q.on != null || !q.z ? 1 : Math.max(0, 1 - q.z * 2);
       if (!o.icon.material.map) { const m = iconOf(q.type); if (m) { o.icon.material.map = m; o.icon.material.needsUpdate = true; o.icon.visible = true; } }
       o.body.scale.setScalar(k * (1 + .06 * w)); const px = (30 + 10 * w) * clamp(1.15 - q.d / 40, .7, 1.1) / F; o.icon.scale.set(px * (o.wide ? 2.3 : 1), px * (o.wide ? .77 : 1), 1); o.icon.position.y = o.top + .10 + (still ? 0 : .03 * Math.sin(t / 420 + q.x)) + px * q.d * .5; o.icon.material.opacity = k * clamp((24 - q.d) / 4, .0, 1);
     }
     for (const [k, o] of items) if (!live.has(k)) { place.remove(o.g); o.icon.material.dispose(); o.shade.material.dispose(); items.delete(k); }
   }
 
+  /* ---------- my hand: it reaches for a thing, closes, and brings it back to the bag ---------- */
+  /* The hand is really there: at the thing, in the same light, half hidden by what stands in front. h: { q: the thing, t: when it began }.
+     Up to GRIP it goes there, then the thing hangs in the hand until HOME. Something out of reach (the drawn range) comes towards the hand. */
+  const GRIP = 400, HOME = 860; let arm = null, held = null; const palm = new T.Mesh(lie, flat(world.shade)); palm.renderOrder = -1; palm.visible = false; stage.add(palm);
+  const h0 = V(), h1 = V(), h2 = V(), h3 = V(), hUp = V(), hTo = V(), hB = V(), hq0 = new T.Quaternion(), hq1 = new T.Quaternion(), hm = new T.Matrix4(), hi = new T.Matrix4(), flip = v => { v.x = -v.x; return v; }, hand = { at: V(), q: new T.Quaternion(), e: V(), f: Array(18).fill(0) };
+  const look = (to, up, q) => { // fingers along to, back of the hand towards up; written for the mirrored left hand
+    const z = h2.copy(to).negate().normalize(); flip(z); const y = h3.copy(up); flip(y); y.addScaledVector(z, -y.dot(z)).normalize(); hB.crossVectors(y, z); return q.setFromRotationMatrix(hm.makeBasis(hB, y, z)); };
+  function letGo() { if (held) { stage.remove(held.body); held = null; } }
+  function showHand(h, t) {
+    const real = K.real; if (!h || !real?.arm) { if (arm) arm.top.visible = false; palm.visible = false; letGo(); return false; } if (held && held.h !== h) letGo();
+    if (!arm) { arm = real.arm(true); arm.top.traverse(o => { o.castShadow = o.receiveShadow = false; }); stage.add(arm.top); } const s = t - h.t, C = world.cam.matrixWorld, eye = h0.setFromMatrixPosition(C), o = items.get(h.q.key), away = (x, y, z, v) => v.set(x, y, z).applyMatrix4(C), dirOf = (x, y, z, v) => v.set(x, y, z).transformDirection(C);
+    if (o && !held) { h.spot ||= V(); o.g.getWorldPosition(h.spot); h.high = o.high; } if (!h.spot) return false; arm.top.visible = true;
+    const long = h.high < .12 ? .035 : .02, top = h1.copy(h.spot); top.y += h.high + long; const far = top.distanceTo(eye), k = far > 1.75 ? 1.5 / far : 1; if (k < 1) top.sub(eye).multiplyScalar(k).add(eye); // out of reach: the thing comes to the hand
+    const u = step(0, 280, s), low = step(230, GRIP, s), back = step(GRIP + 60, HOME, s), close = step(270, GRIP + 20, s), out = u * (1 - back);
+    // the way: from below the picture up over the thing, down on it, and back
+    const rest = away(-.26, -.56, -.40, hand.at); rest.lerp(hTo.copy(top).setY(top.y + .15 * (1 - low) + .10 * Math.sin(Math.PI * u) * (1 - low)), out); away(-.17 - .12 * (1 - out), -.40 - .42 * (1 - out), -.20 + .08 * (1 - out), hand.e); hand.at.y += .10 * Math.sin(Math.PI * back);
+    look(dirOf(.12, .10, -1, hTo), dirOf(-.45, .85, .2, hUp), hq0); dirOf(0, 0, -1, hTo); hTo.y = 0; if (hTo.lengthSq() < .02) dirOf(0, 1, 0, hTo).setY(0); hTo.normalize().multiplyScalar(.74); hTo.y = -.62; look(hTo, hUp.set(0, 1, 0), hq1); hand.q.slerpQuaternions(hq0, hq1, Math.min(1, out * 1.15));
+    const A = real.F.open, B = h.high < .12 ? real.F.ball : real.F.hook; for (let i = 0; i < 18; i++) hand.f[i] = A[i] + (B[i] - A[i]) * close; const l = hand.at.distanceTo(hand.e); flip(hand.at); flip(hand.e); arm.set(hand); arm.fore.scale.set(1, 1, clamp((l - .04) / .27, 1, 6)); arm.root.updateMatrixWorld(true); arm.top.updateMatrixWorld(true);
+    if (o && !held && s < GRIP && k < 1) { const e = step(120, GRIP, s); h1.y -= h.high + long; h1.sub(h.spot).multiplyScalar(e); o.body.position.copy(o.g.worldToLocal(h1.add(h.spot))); }
+    if (o && !held && s >= GRIP) { stage.attach(o.body); o.body.updateMatrix(); held = { h, body: o.body, m: new T.Matrix4().copy(arm.root.matrixWorld).invert().multiply(o.body.matrix), big: clamp(h.high / .5, .3, 1) }; o.body.matrixAutoUpdate = false; o.icon.visible = o.shade.visible = false; }
+    if (held) { const z = 1 - .5 * held.big * back; hm.copy(arm.root.matrixWorld).multiply(held.m); held.body.matrix.copy(hm).multiply(hi.makeScale(z, z, z)); held.body.matrixWorldNeedsUpdate = true; }
+    const d = clamp(1 - (Math.abs(top.y - h.high - long - (h.q.z || 0)) + (1 - low) * .5) * 1.2, 0, 1) * out; palm.visible = d > .02 && k === 1; palm.position.set(top.x, (h.q.z || 0) + .006, top.z); palm.scale.setScalar(.30); palm.material.opacity = .75 * d; return true;
+  }
+
   /* ---------- cover ---------- */
   const covers = new Map(), M4 = new T.Matrix4(), Q4 = new T.Quaternion(), S3 = V(), P3 = V(), E3 = new T.Euler(), C3 = new T.Color();
   const BAGS = (() => { const l = []; for (let j = 0; j < 7; j++) { const n = j % 2 ? 3 : 4; for (let i = 0; i < n; i++) for (const z of j < 5 ? [-.11, .11] : [0]) l.push([(i - (n - 1) / 2) * .565 + (hash(l.length, 1) - .5) * .04, j * .168, z + (hash(l.length, 2) - .5) * .03, (hash(l.length, 3) - .5) * .16, (hash(l.length, 4) - .5) * .05]); } return l; })(); // sandbags: x, height, depth, turn, tilt
-  const PARTS = { barrier: [['w.barrier', 0, 0, 0, 0]], hesco: [['w.hesco', -.69, 0, 0, 0], ['w.hesco', .69, 0, .02, 1.571]], crate: [['w.crateM', 0, 0, 0, 0], ['w.crateM', .05, .505, .02, .07], ['w.crateM', -.06, 1.01, -.01, -.12]], barrel: [['w.barrel', 0, 0, 0, 0]] };
+  const PARTS = { barrier: [['w.barrier', 0, 0, 0, 0]], hesco: [['w.hesco', -.69, 0, 0, 0], ['w.hesco', .69, 0, .02, 1.571]], crate: [['w.crateM', 0, 0, 0, 0], ['w.crateM', .05, .505, .02, .07], ['w.crateM', -.06, 1.01, -.01, -.12]], box: [['w.crateM', 0, 0, 0, 0]], desk: [['w.crateM', 0, 0, 0, 0], ['w.crateM', .03, .505, .01, .05]], barrel: [['w.barrel', 0, 0, 0, 0]] };
   function makeCover(q) {
     const g = new T.Group(), parts = []; g.position.set(q.x, 0, -q.y); g.rotation.y = q.r; let bags = null; const [w, h, d] = SIZE[q.kind];
     if (q.kind === 'sand') { bags = new T.InstancedMesh(form('w.sack'), mats.wal, BAGS.length); bags.frustumCulled = false; BAGS.forEach((b, i) => bags.setColorAt(i, C3.setScalar(.82 + .26 * hash(i, 7)))); g.add(bags); }
@@ -163,11 +187,11 @@ function makeGear(world, K, still) {
   }
 
   /* ---------- one frame ---------- */
-  // o: { x, y, turn: place and turn of the map as seen from the phone, items, cover, holes, man }
+  // o: { x, y, turn: place and turn of the map as seen from the phone, items, cover, holes, man, hand }
   function show(o, t, F) {
     if (!ready) return false; if (!pics.length && K.pics) pics = K.pics.map(u => { const i = new Image(); i.src = u || ''; return i; }); else if (K.pics && pics.length !== K.pics.length) { pics = K.pics.map(u => { const i = new Image(); i.src = u || ''; return i; }); }
     for (const g of [place, dark]) { g.rotation.y = o.turn; g.position.set(-(o.x * Math.cos(o.turn) - o.y * Math.sin(o.turn)), 0, o.x * Math.sin(o.turn) + o.y * Math.cos(o.turn)); }
-    showItems(o.items, t, F); showCover(o.cover, t); showHoles(o.holes, t); showMan(o.man, t); return o.items.length + o.cover.length > 0 || !!o.man;
+    showItems(o.items, t, F); showCover(o.cover, t); showHoles(o.holes, t); showMan(o.man, t); const busy = showHand(o.hand, t); return o.items.length + o.cover.length > 0 || !!o.man || busy;
   }
-  return { load, show, icon: n => ready ? iconOf(n)?.image : null, get ready() { return ready; }, get man() { return man; }, clear() { showItems([], 0, 1); showCover([], 0); showHoles([], 0); showMan(null, 0); }, get muzzle() { return man?.muzzleOn ? man.muzzle : null; } };
+  return { load, show, GRIP, HOME, icon: n => ready ? iconOf(n)?.image : null, get ready() { return ready; }, get man() { return man; }, clear() { showItems([], 0, 1); showCover([], 0); showHoles([], 0); showMan(null, 0); showHand(null, 0); }, get muzzle() { return man?.muzzleOn ? man.muzzle : null; } };
 }

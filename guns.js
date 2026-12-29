@@ -251,7 +251,7 @@ function makeGuns(canvas, still) {
       const top = new T.Group(), root = new T.Group(), mesh = new T.SkinnedMesh(armGeo, mats.arm), bones = A.bones.map((n, i) => { const b = new T.Bone(); b.position.copy(J[i]); return b; });
       bones.forEach((b, i) => { const u = up1(i); if (u < 0) mesh.add(b); else { b.position.sub(J[u]); bones[u].add(b); } }); mesh.bind(new T.Skeleton(bones, J.map(j => new T.Matrix4().makeTranslation(-j.x, -j.y, -j.z))), new T.Matrix4());
       mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; root.add(mesh); top.add(root); if (left) top.scale.x = -1; top.visible = false;
-      return { top, root, hand: bones[0], set(p, pull = 0) { // p: a pose, see below
+      return { top, root, hand: bones[0], fore: bones[1], set(p, pull = 0) { // p: a pose, see below
         root.quaternion.copy(p.q); root.position.copy(PALM).applyQuaternion(p.q).negate().add(p.at);
         bones[1].quaternion.setFromUnitVectors(REST, tv.copy(p.e).sub(root.position).applyQuaternion(tq.copy(p.q).invert()).normalize());
         for (let f = 0; f < 4; f++) for (let j = 0; j < 3; j++) { const b = bones[5 + f * 3 + j]; b.rotation.set(-(p.f[f * 3 + j] + (f ? 0 : pull * [.05, .3, .15][j])), j ? 0 : (1.35 - f) * p.f[12], 0); }
@@ -292,7 +292,7 @@ function makeGuns(canvas, still) {
     /* grenades: the frag as modelled; the smoke can wears the same fuse */
     const nade = smoke => { const g = new T.Group(), o = { g }; if (smoke) { const pts = [[.0001, -.062], [.026, -.062], [.0285, -.0605], [.0295, -.058], [.0285, -.056], [.0285, .046], [.0295, .048], [.0285, .0505], [.024, .053], [.012, .055], [.0001, .055]].map(q => new T.Vector2(...q)), lathe = new T.LatheGeometry(pts, 40), at = lathe.attributes.uv, y = lathe.attributes.position; for (let i = 0; i < at.count; i++) at.setXY(i, at.getX(i), 1 - (y.getY(i) + .062) / .117); lathe.setAttribute('uv2', at); const m = new T.Mesh(lathe, mats.can); m.rotation.y = -.75; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); } else part(g, 'mk2.body');
       const top = sub(g); if (smoke) top.position.y = .0125; part(top, 'mk2.top'); o.lever = part(top, 'mk2.lever', [.004, .064, 0]); o.pin = part(top, 'mk2.pin'); o.ring = part(top, 'mk2.ring'); return o; };
-    real = { list, pose, moved, blend, F, ready, optic, right: makeArm(false), left: makeArm(true), nade, mats, frag: nade(false), can: nade(true), geo, part }; { const g = new T.Group(), a = part(g, 'mk2.pin'), b = part(g, 'mk2.ring'); g.position.set(-.046, -.088, -.114); g.visible = false; real.pulled = g; real.left.hand.add(g); }
+    real = { list, pose, moved, blend, F, ready, optic, right: makeArm(false), left: makeArm(true), arm: makeArm, nade, mats, frag: nade(false), can: nade(true), geo, part }; { const g = new T.Group(), a = part(g, 'mk2.pin'), b = part(g, 'mk2.ring'); g.position.set(-.046, -.088, -.114); g.visible = false; real.pulled = g; real.left.hand.add(g); }
     const throwing = new T.Group(); scene.add(throwing); real.throwing = throwing; throwing.visible = false; for (const n of [real.frag, real.can]) { n.g.visible = false; }
     const tip = (a, b, c) => { const f = F.grip.slice(); f[0] = a; f[1] = b; f[2] = c; return f; }; // index finger on the trigger
     const [P0, P1, P2] = list;
@@ -431,7 +431,8 @@ function makeGuns(canvas, still) {
       const p = s.reload, R = p >= 0 ? key(p, TILT[s.gun]) : [0, 0, 0, 0, 0, 0], sw = still ? 0 : 1 - ads * .85, up = swap * swap, c = s.cycle;
       const hx = tall ? G.hip[0] : G.hip[0] * 2.6, hy = tall ? G.hip[1] - .012 : G.hip[1], tilt = c >= 0 && s.gun === 2 ? key(c, [[0, 0], [.2, 1], [.8, 1], [1, 0]]) : 0, a1 = 1 - ads;
       G.g.position.set(hx * a1 + G.ads[0] * ads + Math.sin(now * 1.1) * .0032 * sw + R[0] + spring.x[0], hy * a1 + G.ads[1] * ads + Math.sin(now * 1.75) * .003 * sw + R[1] + spring.y[0] - up * .3, G.hip[2] * a1 + G.ads[2] * ads + R[2] + spring.z[0]);
-      G.g.rotation.set(.035 * a1 + R[3] + spring.rx[0] * (1 - ads * .45) - up * .8 + tilt * .05, (tall ? .085 : .13) * a1 + R[4] + spring.ry[0], R[5] + spring.rz[0] - tilt * .16 + up * .3);
+      const one = s.grab || 0, low = s.low || 0; if (low) { G.g.position.x += .03 * low; G.g.position.y -= .075 * low; } if (one) { G.g.position.x += .035 * one; G.g.position.y -= .085 * one; G.g.position.z += .05 * one; } // the left hand is busy with a thing on the ground
+      G.g.rotation.set(-.16 * one - .10 * low + .035 * a1 + R[3] + spring.rx[0] * (1 - ads * .45) - up * .8 + tilt * .05, (tall ? .085 : .13) * a1 + R[4] + spring.ry[0], R[5] + spring.rz[0] - tilt * .16 + up * .3 - .3 * one);
 
       // slide or bolt
       let back = shotAge < .075 ? Math.sin(shotAge / .075 * Math.PI) * [.034, .04, 0][s.gun] : 0, lift = 0;
@@ -441,6 +442,7 @@ function makeGuns(canvas, still) {
       const tossed = toss && real ? (s.t - toss.t) / 1000 : -1; if (tossed > .95) toss = null; const away = toss && tossed >= 0 ? throwHands(tossed) : 0; G.g.visible = away < .98; if (away) { G.g.position.y -= away * .34; G.g.rotation.x -= away * .5; }
       if (real) { real.throwing.visible = tossed >= 0 && real.throwing.visible; real.right.top.visible = real.left.top.visible = true; if (away < .98 || !real.throwing.visible) for (const q of [real.right, real.left]) if (q.top.parent !== G.g) G.g.add(q.top); if (tossed > .10 && tossed < .78) throwHands(tossed); }
       const bk = boomLight.userData.k || 0; boomLight.intensity = bk * 15; boomLight.userData.k = bk > .004 ? bk * Math.exp(-dt * 9) : 0;
+      if (real) real.left.top.visible = real.left.top.visible && one < .25;
       if (G.real) { if (!(tossed > .10 && tossed < .78)) handle(G, s.gun, p, c, s.empty, s.shells || 1); } else {
       if (G.stock) G.stock.visible = ads < .5; G.slide.position.z = back; G.slide.rotation.z = lift;
 
