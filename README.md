@@ -1,6 +1,6 @@
 # Rang Strike AR
 
-2 se 6 dost, har ek apne phone par. Camera, phone ke direction sensor aur thodi maths milkar pehchante hain ki crosshair mein kaun hai. Goli lagne par health samne wale ke phone par kam hoti hai.
+2 se 6 dost, har ek apne phone par. Camera, phone ke direction sensor aur thodi maths milkar pehchante hain ki crosshair mein kaun hai. Goli lagne par health samne wale ke phone par kam hoti hai. Sabki health 2000 hai (`game.js` mein `HP`).
 
 ## Render par chalana
 
@@ -25,7 +25,7 @@ Server **ek hi instance** par chalna chahiye, kyunki rooms usi ki memory mein re
 5. **Blue** ya **Red team** chuno. Naya player apne aap chhoti team mein jaata hai, par badal sakta hai.
 6. Room banane wala **Match shuru karo** dabaye. Pehle Blue vs Red ka intro aata hai, phir 6 second chhupne ke liye milte hain.
 7. Upar dono teams ka score (kills) dikhta hai. Jis team ke saare player out ho jaayein woh haar jaati hai; time khatam hone par zyada kills wali team jeetti hai. Apni team ko goli nahi lagti.
-8. Har player ko ek match mein **1 grenade** aur **1 smoke** milta hai. Dono wahan girte hain jahan crosshair hai. Grenade haath se chhootne ke 2.3 second baad phatta hai: 1.7 m tak seedha out, 5.5 m ke baad kuch nahi. Grenade sirf usko lagta hai jo phenkne wale ke camera ko dikh raha ho: deewar ke peeche wala bach jaata hai. Smoke ke peeche ya andar khada player kareeb 10 second tak nishane par nahi aata.
+8. Har player ko ek match mein **1 grenade** aur **1 smoke** milta hai. Dono wahan girte hain jahan crosshair hai. Grenade haath se chhootne ke 2.3 second baad phatta hai: 1.4 m tak 110 damage, uske aage kam hota jaata hai, 5.5 m ke baad kuch nahi. Grenade sirf usko lagta hai jo phenkne wale ke camera ko dikh raha ho: deewar ke peeche wala bach jaata hai. Smoke ke peeche ya andar khada player kareeb 10 second tak nishane par nahi aata.
 
 **Practice (ek phone):** frame, health aur nishaan sirf us insaan par aate hain jisko goli lagi. Kisi insaan par tap karo to sirf wahi target rehta hai; dobara tap ya upar wala target button use hata deta hai.
 

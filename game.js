@@ -19,6 +19,7 @@ const RELOAD = [
   [[.10, 'magOut', -.15, 0, .4], [.56, 'magIn', .75, 0, -.6], [.70, 'rackBack', 0, .3, 0], [.755, 'rackFwd', 0, -.7, .3]],
   [[.10, 'magOut', -.15, 0, .5], [.575, 'magIn', .8, 0, -.8], [.72, 'rackBack', 0, .5, 0], [.795, 'rackFwd', 0, -.8, .4]],
   [[.07, 'rackBack', 0, .4, .3], [.21, 'magOut', -.15, 0, .4], [.60, 'magIn', .8, 0, -.7], [.77, 'rackFwd', 0, -.8, .5]]];
+const HP = 2000; // health of every player and every target; the damage of the guns is in GUNS
 const MATCH_S = 180, ROOM_S = 300, VS_MS = 3200, HIDE_MS = 6000, GRAB = 256, ART = '?v=1', FUSE = { g: 2300, s: 1500 }, FOG_MS = 12500, FOG_R = 2.4, OVER = 1.03, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---------- settings ---------- */
@@ -357,7 +358,7 @@ function paint(g, p, list, now) {
    Health is the sum of what the others report, so all phones reach the same result without a referee.
    st = [round, 0 waiting | 1 playing | 2 over]; the highest one seen in the room wins. */
 const brain = Fuse.brain(Net.me);
-const R = { st: [0, 0], in: 0, j: 0, n: 0, k: {}, f: {}, h: [], old: new Map(), clk: new Map(), list: [], frame: null, pos: new Map(), hp: 100, team: 'b', auto: false, tm: {}, past: new Map(), score: { b: 0, r: 0 }, both: false, g: [], gs: new Set(), from: 0, free: 0, sent: 0, read: 0, hurt: [], table: [], known: false, ui: '', sg: {} };
+const R = { st: [0, 0], in: 0, j: 0, n: 0, k: {}, f: {}, h: [], old: new Map(), clk: new Map(), list: [], frame: null, pos: new Map(), hp: HP, team: 'b', auto: false, tm: {}, past: new Map(), score: { b: 0, r: 0 }, both: false, g: [], gs: new Set(), from: 0, free: 0, sent: 0, read: 0, hurt: [], table: [], known: false, ui: '', sg: {} };
 const num = (v, lo, hi, d = null) => typeof v === 'number' && isFinite(v) ? clamp(v, lo, hi) : d, isId = s => typeof s === 'string' && /^[a-z0-9]{8}$/.test(s);
 const tidy = (o, lo, hi) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([id, v]) => isId(id) && num(v, lo, hi) != null).slice(0, 12).map(([id, v]) => [id, num(v, lo, hi)]));
 /* The clothes of the players: one friend points the camera at another in the lobby, and all phones of the room know him from then on.
@@ -406,7 +407,7 @@ function autoTeam(now) { // a newcomer goes to the smaller team of those who wer
 function toLobby() { for (const n of thrown) guns?.fx?.drop(n); thrown = []; only = tap = null; hunt = []; $('free').hidden = true; lobby = true; reloadUntil = 0; playing = dead = false; source = 'cam'; demo.hidden = true; $('start').hidden = $('end').hidden = $('hud').hidden = $('aim').hidden = $('tag').hidden = true; tag = null; $('lobby').hidden = false; R.ui = ''; drawLobby(); }
 function leaveRoom() { noVs(); Net.leave(); lobby = playing = dead = false; setScope(false); closeCam(); demo.hidden = false; layout(COLORS.map(c => c.id)); tag = null; for (const s of ['lobby', 'aim', 'tag', 'hud', 'end']) $(s).hidden = true; $('start').hidden = false; drawRooms(); }
 function begin(r) { // a new round starts on this phone
-  Object.assign(R, { in: r, k: {}, f: {}, h: [], g: [], gs: new Set(), hp: 100, auto: false, tm: { [Net.me]: R.team }, past: new Map(), score: { b: 0, r: 0 }, both: false, from: performance.now(), free: performance.now() + VS_MS + HIDE_MS, hurt: [], table: [], endAt: 0, sig: '' }); lobby = false; dead = false; tag = null; $('lobby').hidden = $('aim').hidden = $('tag').hidden = true;
+  Object.assign(R, { in: r, k: {}, f: {}, h: [], g: [], gs: new Set(), hp: HP, auto: false, tm: { [Net.me]: R.team }, past: new Map(), score: { b: 0, r: 0 }, both: false, from: performance.now(), free: performance.now() + VS_MS + HIDE_MS, hurt: [], table: [], endAt: 0, sig: '' }); lobby = false; dead = false; tag = null; $('lobby').hidden = $('aim').hidden = $('tag').hidden = true;
   reset('cam', ROOM_S); foes = []; Net.set({ st: R.st, in: r, tm: R.team, k: {}, f: {}, h: [], g: [] }); tally(performance.now()); banner = null; versus(); Snd.play('go', .8);
 }
 let vsAt = 0;
@@ -425,11 +426,11 @@ function tally(now) {
   for (const p of here) { R.tm[p.id] ??= p.tm; R.past.set(p.id, { id: p.id, name: p.name, k: p.k, f: p.f, me: p.me }); } // teams are fixed for the round; what a player did still counts after they leave
   const ids = new Set(here.map(p => p.id)), all = [...R.past.values()].map(p => ({ ...p, tm: R.tm[p.id], left: !ids.has(p.id) })), hits = (p, id) => R.tm[id] && R.tm[id] !== p.tm; // own team takes no damage
   for (const p of all) for (const id in p.k) if (hits(p, id)) took[id] = (took[id] || 0) + p.k[id];
-  R.table = all.map(p => ({ ...p, css: TEAM[p.tm].css, hp: Math.max(0, 100 - (took[p.id] || 0)), kills: 0, dealt: Object.entries(p.k).reduce((s, [id, v]) => s + (hits(p, id) ? v : 0), 0) }));
+  R.table = all.map(p => ({ ...p, css: TEAM[p.tm].css, hp: Math.max(0, HP - (took[p.id] || 0)), kills: 0, dealt: Object.entries(p.k).reduce((s, [id, v]) => s + (hits(p, id) ? v : 0), 0) }));
   R.score = { b: 0, r: 0 }; R.both ||= new Set(here.map(p => R.tm[p.id])).size > 1;
   for (const v of R.table) if (!v.hp) { const c = all.filter(p => p.k[v.id] && hits(p, v.id)), l = c.filter(p => p.f[v.id]), by = (l.length ? l : c).sort((a, b) => b.k[v.id] - a.k[v.id] || (a.id < b.id ? -1 : 1))[0]; const t = by && R.table.find(q => q.id === by.id); if (t) { t.kills++; R.score[t.tm]++; v.by = by.id; } }
   const me = R.table[0], sig = R.table.map(p => p.id + p.hp + p.name + p.kills + p.left).join();
-  if (me.hp !== R.hp || R.sig !== sig) { R.sig = sig; R.hp = me.hp; foes = R.table.slice(1).filter(p => !p.left).map(p => ({ id: p.id, name: p.name, css: p.css, tm: p.tm, hp: p.hp })); drawBoard(); $('lifeBar').style.width = me.hp + '%'; $('lifeNum').textContent = me.hp; $('life').classList.toggle('low', me.hp <= 35); if (!playing) results(); }
+  if (me.hp !== R.hp || R.sig !== sig) { R.sig = sig; R.hp = me.hp; foes = R.table.slice(1).filter(p => !p.left).map(p => ({ id: p.id, name: p.name, css: p.css, tm: p.tm, hp: p.hp })); drawBoard(); $('lifeBar').style.width = me.hp / HP * 100 + '%'; $('lifeNum').textContent = me.hp; $('life').classList.toggle('low', me.hp <= HP * .35); if (!playing) results(); }
   if (!me.hp && !dead && playing) { dead = true; holding = false; setScope(false); reloadUntil = 0; $('hud').classList.add('dead'); banner = { t: now, txt: 'Aap out ho gaye', c: '#ff6a70', long: 1 }; Snd.play('kill', .5, .7); buzz([120, 60, 200]); }
   // One team left standing? Wait a moment for shots that are still on their way, so that every phone names the same winner.
   if (playing && now - R.from > VS_MS + 2500 && R.both && !(alive('b') && alive('r'))) { R.endAt ||= now + 1300; if (now > R.endAt) { R.st = [R.in, 2]; Net.set({ st: R.st }); finish(); } } else R.endAt = 0;
@@ -487,11 +488,11 @@ function reset(src, secs) {
   source = src; playing = true; book.clear(); only = tap = tapFx = other = note = null; hunt = []; $('free').hidden = true; for (const f of figs) f.foe = null; left = secs; Walls.clear(); gun = 1; ammo = GUNS.map(g => g.mag); person = track = null; votes = {}; cropK = 1; lost = seen = 0; every = 80;
   marks = []; shots = []; bits = []; splats = []; holes = []; for (const n of thrown) guns?.fx?.drop(n); thrown = []; arm = flare = dirt = null; quake = tilt = 0; tone = [1, .86, .88]; guns?.dropNade?.(); Snd.hush(); nades = { g: 1, s: 1 }; banner = null; empty = false; slow.n = slow.t = 0; slow.fx = .016;
   holding = false; reloadUntil = nextShot = recoil = recoilX = kick = shake = punch = 0; shotAt = -1e9; setScope(false);
-  stats = { shots: 0, hits: 0, heads: 0, kills: 0 }; guns?.light(.6); $('hud').classList.remove('dead'); $('hud').classList.toggle('team', room()); drawNades(); $('life').hidden = !room(); $('radar').hidden = true; $('lifeBar').style.width = '100%'; $('lifeNum').textContent = '100'; $('life').classList.remove('low');
+  stats = { shots: 0, hits: 0, heads: 0, kills: 0 }; guns?.light(.6); $('hud').classList.remove('dead'); $('hud').classList.toggle('team', room()); drawNades(); $('life').hidden = !room(); $('radar').hidden = true; $('lifeBar').style.width = '100%'; $('lifeNum').textContent = HP; $('life').classList.remove('low');
   $('start').hidden = $('end').hidden = true; $('hud').hidden = false; demo.hidden = src === 'cam'; $('feed').replaceChildren(); drawGuns(); drawBoard();
 }
 function start(src) { // one phone only
-  dead = lobby = false; foes = set.mode === 'color' ? set.foes.map(id => ({ id, name: colorOf(id).name, css: colorOf(id).css, hp: 100 })) : [];
+  dead = lobby = false; foes = set.mode === 'color' ? set.foes.map(id => ({ id, name: colorOf(id).name, css: colorOf(id).css, hp: HP })) : [];
   layout(set.mode === 'color' ? set.foes : COLORS.map(c => c.id)); reset(src, MATCH_S); Snd.play('rackFwd', .8); if (src === 'demo') feed('Drag karke nishana lagao'); else if (set.mode === 'practice') hint('Insaan par tap karo: sirf wahi target', 4200);
 }
 const line = (el, rows) => el.replaceChildren(...rows.flatMap(([a, b, c]) => { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; if (c) { x.style.color = y.style.color = c; x.style.fontWeight = 800; } return [x, y]; }));
@@ -510,7 +511,7 @@ function results() { // drawn again if a late report changes the table
 function drawBoard() {
   if (room()) for (const [id, t] of [['scoreB', 'b'], ['scoreR', 'r']]) { const l = R.table.filter(p => p.tm === t && !p.left); $(id).querySelector('b').textContent = R.score[t]; $(id).setAttribute('aria-label', `${TEAM[t].name} team ${R.score[t]}`); $(id).querySelector('span').replaceChildren(...l.map(p => { const i = document.createElement('i'); i.classList.toggle('off', !p.hp); return i; })); $(id).classList.toggle('us', R.team === t); }
   $('board').replaceChildren(...(room() || set.mode === 'practice' ? [] : foes).map(f => { const d = document.createElement('div'); d.className = 'foe' + (f.hp <= 0 ? ' out' : ''); d.style.setProperty('--c', f.css); d.setAttribute('aria-label', f.name);
-    const i = document.createElement('i'), b = document.createElement('b'); b.style.width = Math.max(0, f.hp) + '%'; i.append(b); d.append(i); return d; }));
+    const i = document.createElement('i'), b = document.createElement('b'); b.style.width = Math.max(0, f.hp) / HP * 100 + '%'; i.append(b); d.append(i); return d; }));
 }
 function drawGuns() {
   const b = document.createElement('button'); b.id = 'gunBtn'; b.setAttribute('aria-label', GUNS[gun].name + ', badlo'); // one button: a tap takes the next gun
@@ -540,7 +541,7 @@ function shoot(t) {
 }
 /* Whose health is it? In a room and by colour the players are known. In practice a person has health, paint and a frame only from the
    first hit or tap on; everybody else stays untouched. After a tap (only) nobody but that person can be hit. */
-const newFoe = () => ({ id: '*', name: 'Target', css: '#fff6ee', hp: 100 }), hint = (t, ms = 1700) => note = { t, end: performance.now() + ms };
+const newFoe = () => ({ id: '*', name: 'Target', css: '#fff6ee', hp: HP }), hint = (t, ms = 1700) => note = { t, end: performance.now() + ms };
 const foeOf = p => !p ? null : room() ? foes.find(o => o.id === p.who) : set.mode === 'color' ? foes.find(o => o.id === p.color) : p.fig ? p.fig.foe : p.self?.mem;
 function meet(p, t) { // practice: the first hit on this person
   if (only) return foeOf(p) === only ? only : null; if (p.fig) return p.fig.foe ||= newFoe();
@@ -583,7 +584,7 @@ function harm(f, d, { part, gun: by, fig, at, t, size }) { // take d off f, tell
     if (by !== 3) burst(at, size * 1.35, { star: 210, puffs: 11, sparks: 22, chips: 24, size: 42, last: 1, pv: 260, color: ink });
     if (fig) fig.fall = t;
     if (f.id === '*') setTimeout(() => { // practice: he is back after a moment, and nobody else has inherited anything
-      f.hp = 100; splats = splats.filter(q => q.f !== f); if (fig) { fig.fall = 0; fig.splats = []; fig.foe = null; fig.out = performance.now() + 900; if (only === f) setOnly(null); } else if (only !== f) { book.drop(f); if (track?.self.mem === f) track.self.mem = null; } drawBoard(); }, 1500);
+      f.hp = HP; splats = splats.filter(q => q.f !== f); if (fig) { fig.fall = 0; fig.splats = []; fig.foe = null; fig.out = performance.now() + 900; if (only === f) setOnly(null); } else if (only !== f) { book.drop(f); if (track?.self.mem === f) track.self.mem = null; } drawBoard(); }, 1500);
     else if (!room() && foes.every(o => o.hp <= 0)) { const m2 = foes; setTimeout(() => playing && foes === m2 && stop('Aap jeet gaye'), 1400); }
   }
   drawBoard();
@@ -651,7 +652,7 @@ function exposed(id, t) {
   if (person?.who === id) return true; const o = brain.mine.get(id); if (!o || t - o.t > 2600) return false; if (t - o.t < 350) return true;
   const me = brain.shared(Sense.heading(), R.frame).az; if (me == null || o.az == null) return t - o.t < 700; return Math.abs(Fuse.wrap(o.az - me)) > Math.atan(W / 2 / lens()) * .92; // his place is in my picture, but he is not: he took cover
 }
-const blast = m => m > 5.5 ? 0 : Math.round(clamp(120 * (1 - (m - 1) / 4.5), 0, 110)); // damage at m metres: deadly up to 1.7 m, nothing beyond 5.5 m
+const blast = m => m > 5.5 ? 0 : Math.round(clamp(120 * (1 - (m - 1) / 4.5), 0, 110)); // damage at m metres: the full 110 up to 1.4 m, nothing beyond 5.5 m
 function bang(n, t) {
   const s = where(n), m = n.demo ? n.d * 5 : n.az == null && !n.own ? 8 : n.d, late = m / 343; // sound needs time to arrive
   const dull = n.shut ? .45 : 1; if (n.type === 's') { Snd.play('gas', clamp(1.15 - m / 16, .18, 1) * dull, 1, late); return; } // behind a wall it is only heard, and less loud
@@ -720,7 +721,7 @@ function drawMid(t, dt) {
   if (p && (playing ? f || pal : tag)) { // frame and health: only for a marked person or a player of this room, never for whoever walks by
     const col = pal ? TEAM[teamOf(p.who)].css : p.color && set.mode === 'color' ? colorOf(p.color).css : '#fff6ee', v = p.cov, a = v && !v.head ? p.ms[1] + (p.mh[1] - p.ms[1]) * v.from - p.t * .08 : p.head[1] - p.hr * 1.3, b = Math.max(a + p.t * .3, v && v.to < .9 ? p.ms[1] + (p.mh[1] - p.ms[1]) * v.to : p.mh[1] + p.t * .15), m = (p.ms[0] + p.head[0]) / 2, w = Math.max(p.br, p.hr) * 1.5, l = Math.max(8, p.t * .22);
     mx.lineCap = 'round'; for (const [c, q] of [['rgba(25,10,30,.55)', 6], [col, 3]]) { mx.strokeStyle = c; mx.lineWidth = q; mx.beginPath(); for (const [i, j] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { const px = m + i * w, py = j ? b : a; mx.moveTo(px - i * l, py); mx.lineTo(px, py); mx.lineTo(px, py + (j ? -l : l)); } mx.stroke(); }
-    if (f && f.hp > 0) { mx.fillStyle = 'rgba(25,10,30,.7)'; mx.fillRect(m - w, a - 15, w * 2, 8); mx.fillStyle = f.hp < 35 ? '#ff4550' : '#fff'; mx.fillRect(m - w + 1.5, a - 13.5, (w * 2 - 3) * f.hp / 100, 5); }
+    if (f && f.hp > 0) { mx.fillStyle = 'rgba(25,10,30,.7)'; mx.fillRect(m - w, a - 15, w * 2, 8); mx.fillStyle = f.hp < HP * .35 ? '#ff4550' : '#fff'; mx.fillRect(m - w + 1.5, a - 13.5, (w * 2 - 3) * f.hp / HP, 5); }
     if (only && f === only) { const x = m - w - 13, y = a - 11; mx.lineWidth = 2.5; mx.strokeStyle = '#ff4550'; mx.fillStyle = '#ff4550'; mx.beginPath(); mx.arc(x, y, 7, 0, 7); mx.stroke(); mx.beginPath(); mx.arc(x, y, 2.4, 0, 7); mx.fill(); } // chosen by a tap
     const tag = [pal?.name, p.d ? Math.round(p.d) + ' m' : ''].filter(Boolean).join('  '); if (tag) { mx.font = '600 17px Saira,system-ui,sans-serif'; mx.textAlign = 'center'; mx.lineJoin = 'round'; mx.lineWidth = 5; mx.strokeStyle = 'rgba(25,10,30,.8)'; mx.fillStyle = '#fff'; mx.strokeText(tag, m, a - 23); mx.fillText(tag, m, a - 23); }
   }
