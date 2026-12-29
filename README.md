@@ -25,15 +25,32 @@ Server **ek hi instance** par chalna chahiye, kyunki rooms usi ki memory mein re
 5. **Blue** ya **Red team** chuno. Naya player apne aap chhoti team mein jaata hai, par badal sakta hai.
 6. Room banane wala **Match shuru karo** dabaye. Pehle Blue vs Red ka intro aata hai, phir 6 second chhupne ke liye milte hain.
 7. Upar dono teams ka score (kills) dikhta hai. Jis team ke saare player out ho jaayein woh haar jaati hai; time khatam hone par zyada kills wali team jeetti hai. Apni team ko goli nahi lagti.
-8. Har player ko ek match mein **1 grenade** aur **1 smoke** milta hai. Dono wahan girte hain jahan crosshair hai. Grenade haath se chhootne ke 2.3 second baad phatta hai: 1.4 m tak 110 damage, uske aage kam hota jaata hai, 5.5 m ke baad kuch nahi. Grenade sirf usko lagta hai jo phenkne wale ke camera ko dikh raha ho: deewar ke peeche wala bach jaata hai. Smoke ke peeche ya andar khada player kareeb 10 second tak nishane par nahi aata.
+8. Shuru mein sirf **pistol, 1 grenade, 1 smoke aur 1 deewar** milti hai. Baaki sab map se uthana hai (neeche "Map se loot").
+9. Grenade aur smoke wahan girte hain jahan crosshair hai. Grenade haath se chhootne ke 2.3 second baad phatta hai: 1.4 m tak 110 damage, uske aage kam hota jaata hai, 5.5 m ke baad kuch nahi. Grenade sirf usko lagta hai jo phenkne wale ke camera ko dikh raha ho: deewar ke peeche wala bach jaata hai. Smoke ke peeche ya andar khada player kareeb 10 second tak nishane par nahi aata.
 
-**Practice (ek phone):** frame, health aur nishaan sirf us insaan par aate hain jisko goli lagi. Kisi insaan par tap karo to sirf wahi target rehta hai; dobara tap ya upar wala target button use hata deta hai.
+**Map se loot:** cheezein sach mein zameen par padi dikhti hain aur aap chalo to wahin rehti hain. Crosshair kisi cheez par rakho, gola bharte hi woh bag mein aa jaati hai; jitna paas, utni jaldi. Us par tap karna bhi chalta hai. Upar baayein chhota map sab dikhata hai, us par tap karo to bada hota hai. Uthayi hui cheez ki jagah 24 second baad kuch aur aata hai.
 
-**Deewar:** goli tabhi lagti hai jab shareer ka woh hissa camera mein sach mein dikh raha ho. Deewar, khambe ya gaadi ke peeche chhupa hissa safe hai, aur poora chhupte hi frame hat jaata hai. Grenade aur smoke deewar se takra kar uske saamne girte hain, aur deewar ke peeche ka dhamaka ya dhuaan dikhta nahi. Deewar ki doori ek chhota model camera ki photo aur phone ke direction sensor se naapta hai; woh andaza hai, isliye kabhi thoda aage-peeche ho sakta hai.
+| Cheez | Kaam |
+|---|---|
+| Goliyon ka dibba | Haath wali gun ke 2 magazine, baaki guns ka 1-1 |
+| Medkit | 2 second mein +800 health (goli chalane se ruk jaata hai) |
+| Guns | Rifle, M4 (3x scope), SMG, Shotgun, Sniper (4x scope) |
+| Bag level 1, 2, 3 | Bina bag 1 badi gun, phir 2, 3 aur 5; goliyan aur medkit bhi zyada aate hain |
+| Grenade, smoke, deewar | Ek aur |
+
+Bag mein jagah na ho to zameen wali gun par tap karo: haath wali gun se badal jaati hai.
+
+**Nakli deewarein:** concrete barrier, mitti ke baskets, crates aur laal drum map par khade hain. Goli inse ruk jaati hai. Crates toot te hain, laal drum phat ta hai. Boriyon wala button aapke saamne apni deewar lagata hai (1 minute, ya jab tak goliyon se toote nahi). Woh kareeb 1.2 m oonchi hai: khade hokar upar se goli chalao, baith kar chhupo.
+
+**Soldier:** Practice mein sirf **ek** insaan soldier banta hai: jis par crosshair thodi der ruke, jisko goli lage, ya jis par tap karo. Vardi, helmet aur rifle uske shareer ke saath hilti hai. Woh aap par goli bhi chalata hai; deewar ke peeche raho ya chalte raho to kam lagti hai. Upar wala target button use chhod deta hai. Room mein sirf pehchane hue players soldier dikhte hain, baazu par team ke rang ki patti ke saath.
+
+**Deewar:** goli tabhi lagti hai jab shareer ka woh hissa camera mein sach mein dikh raha ho. Deewar, khambe ya gaadi ke peeche chhupa hissa safe hai, aur poora chhupte hi frame hat jaata hai. (Yeh asli deewar ki baat hai.) Grenade aur smoke deewar se takra kar uske saamne girte hain, aur deewar ke peeche ka dhamaka ya dhuaan dikhta nahi. Deewar ki doori ek chhota model camera ki photo aur phone ke direction sensor se naapta hai; woh andaza hai, isliye kabhi thoda aage-peeche ho sakta hai.
 
 **Full screen:** Android par pehle tap par apne aap ho jaata hai. iPhone par Safari mein Share > Add to Home Screen karo aur game us icon se kholo.
 
-**Symbols:** neeche baayein gun (tap karo to agli gun), uske upar grenade aur smoke. Daayein scope, reload aur fire. Upar dono teams ka score; har gola ek player hai, khaali gola matlab out.
+**Symbols:** neeche baayein gun (tap karo to doosri gun; do se zyada hon to list khulti hai) aur bag ka level, uske upar grenade, smoke, deewar aur medkit. Beech mein health aur goliyan (gun mein / bag mein). Daayein scope, reload aur fire. Upar dono teams ka score; har gola ek player hai, khaali gola matlab out.
+
+**Chalna:** phone ka camera zameen ko dekhta hai aur kadam ginta hai, isse pata chalta hai ki aap kitna chale. Asli iPhone ki 5 recordings par 10 m chalne ke baad kareeb 30 se 60 cm ka farq aaya. Bilkul saada, chamakdaar ya andheri zameen aur seedhiyon par yeh kamzor hai. Room mein sab ek hi jagah khade hokar **Disha set karo** dabayein: wahi jagah map ka beech hai.
 
 ## Files
 
@@ -42,16 +59,19 @@ Server **ek hi instance** par chalna chahiye, kyunki rooms usi ki memory mein re
 | `server.js` | Game bhejta hai aur ek room ke phones ko jodta hai |
 | `index.html`, `game.js` | Screens aur game ke niyam |
 | `fusion.js` | Maths: kaun, kitni door, kis disha mein |
+| `walk.js` | Player kitna chala: zameen ki tasveer aur kadam |
+| `loot.js` | Map ke niyam: kya kahan pada hai, bag mein kitni jagah, goli kahan rukti hai |
+| `gear.js` | Loot, nakli deewarein aur soldier ki vardi (WebGL) |
 | `walls.js` | Farsh kahan khatam hota hai aur deewar kitni door hai (model: `assets/walls.bin`, isi game ke liye sikhaya gaya) |
 | `mark.js` | Kapdon ke rang se pehchan, aur shareer ka kaunsa hissa dikh raha hai |
 | `sense.js` | Phone kis taraf dekh raha hai |
 | `net.js` | Rooms se connection |
 | `guns.js` | Guns aur haath: asli models `assets/` se; load hone tak code se bane guns |
-| `nades.js` | Grenade aur smoke ki 3D duniya (WebGL): dhamaka, dhool, malba, dhuaan |
+| `nades.js` | 3D duniya ka canvas, grenade aur smoke (WebGL): dhamaka, dhool, malba, dhuaan |
 | `sound.js` | Awaaz: recordings `assets/` se, baaki code se |
 | `assets/` | Models, textures, dhamake ke frames, recordings. Koi file badlo to `game.js` mein `ART` ka number badhao |
 | `CREDITS.md` | Free models aur awaaz kisne banaye |
 | `outline.json` | Insaan ka dikhne wala hissa pehchanne ka model (BodyPix MobileNet 0.50, Google, Apache-2.0) |
 | `model.json` | Body detection model (MoveNet Lightning, Google, Apache-2.0; tfjs roop `@vladmandic/human-models` se, MIT) |
 
-Camera ki video phone se bahar nahi jaati. Server ko sirf naam, kapdon ka rang (42 akshar, photo nahi), disha, distance aur score milta hai, aur woh kuch save nahi karta.
+Camera ki video phone se bahar nahi jaati. Server ko sirf naam, kapdon ka rang (42 akshar, photo nahi), disha, map par jagah, distance aur score milta hai, aur woh kuch save nahi karta.

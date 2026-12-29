@@ -8,7 +8,7 @@ const LET = 'abcdefghjkmnpqrstuvwxyz23456789';
 /* ---------- the game files ---------- */
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json', bin: 'application/octet-stream', webp: 'image/webp', jpg: 'image/jpeg', mp3: 'audio/mpeg', md: 'text/plain; charset=utf-8' };
 const ART = fs.readdirSync(path.join(__dirname, 'assets')).filter(f => /^[a-z0-9_]+\.(json|bin|webp|jpg|mp3)$/.test(f)).map(f => 'assets/' + f); // models, pictures and sounds; the page asks for them with ?v=, so phones may keep them
-const FILES = new Map(['index.html', 'game.js', 'guns.js', 'nades.js', 'sound.js', 'fusion.js', 'mark.js', 'walls.js', 'sense.js', 'net.js', 'model.json', 'outline.json', 'CREDITS.md', ...ART].map(f => {
+const FILES = new Map(['index.html', 'game.js', 'guns.js', 'nades.js', 'sound.js', 'fusion.js', 'mark.js', 'walls.js', 'walk.js', 'loot.js', 'gear.js', 'sense.js', 'net.js', 'model.json', 'outline.json', 'CREDITS.md', ...ART].map(f => {
   const raw = fs.readFileSync(path.join(__dirname, f)); return ['/' + f, { raw, gz: /\.(html|js|json|bin|md)$/.test(f) ? zlib.gzipSync(raw) : null, type: TYPES[f.split('.').pop()], tag: '"' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 16) + '"', keep: f === 'model.json' || f === 'outline.json' ? 604800 : f.startsWith('assets/') ? 31536000 : 0 }]; }));
 const HEAD = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws: wss:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",

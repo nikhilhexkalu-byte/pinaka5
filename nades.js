@@ -1,15 +1,20 @@
 'use strict';
-/* Grenade and smoke in the real world, drawn with the renderer of the guns.
+/* The 3D world in the camera picture, on its own canvas below the paint and the gun: grenade and smoke here, cover, loot and the soldier
+   in gear.js.
    Explosion, dust and smoke are flipbooks of real fluid simulations (Unity Labs, CC0) on many camera-facing pieces that move,
    grow, get light and mix by depth; stones and sparks fly on real ballistic paths. Everything is a function of the time since the
    bang, so a phone that hears of a grenade late shows the same picture as the others.
    World axes: x = east, y = up, z = south, metres; ground at y = 0, the phone at (0, eye, 0). East and north are those of the
    phone's own direction sensor, which game.js hands over with every frame. */
-function makeWorld(K, still) {
-  const T = THREE, r = K.renderer, real = K.real, V = (x, y, z) => new T.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), step = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, lerp = (a, b, u) => a + (b - a) * u;
+function makeWorld(canvas, K, still) {
+  const T = THREE, r = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' }), real = K.real, warmth = new T.PMREMGenerator(r).fromScene(K.room, .02).texture; let ratio = Math.min(devicePixelRatio || 1, 2);
+  r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1; r.autoClear = false; r.setClearColor(0, 0);
+  const V = (x, y, z) => new T.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), step = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, lerp = (a, b, u) => a + (b - a) * u;
   const solid = new T.Scene(), soft = new T.Scene(), hot = new T.Scene(), full = new T.Scene(), cam = new T.PerspectiveCamera(60, 1, .05, 120), flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), inv = new T.Matrix4();
-  cam.matrixAutoUpdate = false; cam.matrixWorldAutoUpdate = false; solid.environment = K.scene.environment;
-  const sun = new T.DirectionalLight(0xffffff, 1.7); sun.position.set(-3, 6, 2); solid.add(sun); const glowLight = new T.PointLight(0xff9a4a, 0, 0, 1.6); solid.add(glowLight);
+  cam.matrixAutoUpdate = false; cam.matrixWorldAutoUpdate = false; solid.environment = warmth;
+  const sun = new T.DirectionalLight(0xffffff, 1.7), sky = new T.HemisphereLight(0xffffff, 0x8a7f74, .55); sun.position.set(-3, 6, 2); solid.add(sun, sky);
+  // stage: cover, loot and soldier. Drawn first, so that the measured real walls below hide only grenades and smoke
+  const stage = new T.Scene(), sun2 = sun.clone(), sky2 = sky.clone(), glow2 = new T.PointLight(0xff9a4a, 0, 0, 1.6); stage.environment = warmth; stage.add(sun2, sky2, glow2); const glowLight = new T.PointLight(0xff9a4a, 0, 0, 1.6); solid.add(glowLight);
   const hash = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }; // the same "random" numbers on every call
   let ready = false, view = { W: 1, H: 1, F: 1, cx: 0, cy: 0, eye: 1.4 }, scale = .5, amb = [1, 1, 1];
 
@@ -66,7 +71,7 @@ function makeWorld(K, still) {
   /* ---------- the walls of the real place: they go into the depth only, so whatever is behind them does not show ---------- */
   const bare = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide }), form = new T.BufferGeometry(), veils = [solid, soft].map(s => { const m = new T.Mesh(form, bare); m.frustumCulled = false; m.renderOrder = -10; m.visible = false; s.add(m); return m; }); let formAt = null, formW = 0, formH = 0;
   function walls(s) { // s: Walls.sheet() or null
-    const on = !!s; veils.forEach(m => m.visible = on); mat.depthTest = on; if (!on || s === formAt) return; formAt = s;
+    const on = !!s; veils.forEach(m => m.visible = on); if (!on || s === formAt) return; formAt = s;
     if (s.w !== formW || s.h !== formH) { formW = s.w; formH = s.h; const q = []; for (let j = 0; j + 1 < s.h; j++) for (let i = 0; i + 1 < s.w; i++) { const k = j * s.w + i; q.push(k, k + s.w, k + 1, k + 1, k + s.w, k + s.w + 1); } form.setIndex(q); form.setAttribute('position', new T.BufferAttribute(new Float32Array(s.points.length), 3)); }
     form.attributes.position.array.set(s.points); form.attributes.position.needsUpdate = true;
   }
@@ -159,9 +164,10 @@ function makeWorld(K, still) {
     cam.matrixWorld.copy(m); cam.matrixWorldInverse.copy(m).invert(); const n = .05, f = 120; cam.projectionMatrix.makePerspective(-v.cx / v.F * n, (v.W - v.cx) / v.F * n, v.cy / v.F * n, -(v.H - v.cy) / v.F * n, n, f); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   }
   const eyeV = V(0, 0, 0), order = [];
-  function draw(list, t, v, o = {}) { // list: thrown things with pos (on the ground) and start (at the hand); t in ms. Returns false if there is nothing to draw.
-    const on = ready && list.some(n => n.pos); if (!on) { for (const n of list) drop(n); return false; }
-    look(v); walls(o.walls); used = sparks = 0; white = 0; rocks.count = 0; glowLight.userData.k = 0; burns.forEach(b => b.visible = false); shades.forEach(b => b.visible = false); let ib = 0, is = 0; const fogs = list.filter(n => n.pos && n.type === 's' && t > n.bang).length;
+  function draw(list, t, v, o = {}) { // list: thrown things with pos (on the ground) and start (at the hand); t in ms; o.gear: cover, loot or a soldier is there. Returns false if there is nothing to draw.
+    const live = ready && list.some(n => n.pos), any = live || !!o.gear; canvas.style.visibility = any ? 'visible' : 'hidden'; if (!any) { for (const n of list) drop(n); return false; } if (!live) { for (const n of list) drop(n); list = []; }
+    amb = o.amb || amb; { const m = (amb[0] + amb[1] + amb[2]) / 3; r.toneMappingExposure = .30 + .85 * m; sun.color.setRGB(...amb.map(q => q / m)); sky.color.copy(sun.color); sun2.color.copy(sun.color); sky2.color.copy(sun.color); }
+    look(v); walls(o.walls); mat.depthTest = !!o.walls || !!o.gear; used = sparks = 0; white = 0; rocks.count = 0; glowLight.userData.k = 0; burns.forEach(b => b.visible = false); shades.forEach(b => b.visible = false); let ib = 0, is = 0; const fogs = list.filter(n => n.pos && n.type === 's' && t > n.bang).length;
     for (const n of list) {
       if (!n.pos) { drop(n); continue; } const s = (t - n.t) / 1000, b = (t - n.bang) / 1000; n.seed ??= hash(n.rot || 1, 9) * 50;
       if (s >= 0 && (b < 0 || n.type === 's')) { const a = showNade(n, s); if (is < shades.length) { const q = shades[is++], h = a.p.y; q.visible = h < 1.2; q.position.set(a.p.x, .006, a.p.z); q.scale.setScalar(.16 + h * .3); q.material.opacity = .85 * (1 - h / 1.2); if (n.type === 's' && b > LIFE - .6) drop(n); } } else drop(n);
@@ -169,20 +175,21 @@ function makeWorld(K, still) {
       if (b >= 0 && n.type === 'g') { blast(n, b, n.seed); if (ib < burns.length) { const q = burns[ib++]; q.visible = true; q.position.set(n.pos.x, .004 + ib * .0006, n.pos.z); q.rotation.y = n.seed; q.scale.setScalar(3.5); q.material.opacity = .86 * step(.05, .4, b) * (1 - step(16, 22, b)); } }
       if (b >= 0 && n.type === 's' && b < LIFE) fog(n, b, n.seed, fogs);
     }
-    const L = glowLight.userData.k; glowLight.intensity = L * 60; amb = o.amb || amb; mat.uniforms.uAmb.value.set(...amb); rocks.instanceMatrix.needsUpdate = true; sg.instanceCount = sparks; streak.visible = sparks > 0; if (sparks) sA.needsUpdate = sB.needsUpdate = sC.needsUpdate = true;
+    const L = glowLight.userData.k; glowLight.intensity = glow2.intensity = L * 60; glow2.position.copy(glowLight.position); mat.uniforms.uAmb.value.set(...amb); rocks.instanceMatrix.needsUpdate = true; sg.instanceCount = sparks; streak.visible = sparks > 0; if (sparks) sA.needsUpdate = sB.needsUpdate = sC.needsUpdate = true;
     // far pieces first
     const I = cam.matrixWorldInverse.elements; order.length = 0; for (let i = 0; i < used; i++) { const p = pool[i]; p.d = p.h > 3.5 ? 1e3 : I[2] * p.x + I[6] * p.y + I[10] * p.z + I[14]; if (p.h > 3.5 || p.d < -.12) order.push(p); } order.sort((a, b) => a.d - b.d); const c = Math.min(MAX, order.length), from = order.length - c, f = [attr.iP.array, attr.iA.array, attr.iB.array, attr.iC.array];
     for (let i = 0; i < c; i++) { const p = order[from + i], k = i * 4; f[0][k] = p.x; f[0][k + 1] = p.y; f[0][k + 2] = p.z; f[0][k + 3] = p.m; f[1][k] = p.s; f[1][k + 1] = p.t; f[1][k + 2] = p.f; f[1][k + 3] = p.h; f[2][k] = p.r; f[2][k + 1] = p.g; f[2][k + 2] = p.b; f[2][k + 3] = p.a; f[3][k] = p.l; f[3][k + 1] = p.e; f[3][k + 2] = p.n; f[3][k + 3] = p.c; }
     for (const n in attr) attr[n].needsUpdate = true; quad.instanceCount = c; cloud.visible = c > 0; mistQuad.visible = white > .01; mistQuad.material.uniforms.uK.value = white * .985; mistQuad.material.uniforms.uC.value.set(.62 * amb[0], .625 * amb[1], .64 * amb[2]);
 
     const size = r.getDrawingBufferSize(new T.Vector2()), w = Math.max(64, Math.round(size.x * scale)), h = Math.max(64, Math.round(size.y * scale)); if (rt.width !== w || rt.height !== h) rt.setSize(w, h);
-    if (c || white > .01) { r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(true, true, false); r.render(soft, cam); r.setRenderTarget(null); }
-    r.render(solid, cam); if (c || white > .01) { const m = (o.mask || []).slice(0, CAPS), u = lay.uniforms; u.uN.value = m.length; m.forEach((q, i) => { u.uC.value[i].set(...q[0], ...q[1]); u.uR.value[i] = q[2]; }); u.uS.value.set(v.W, v.H); r.render(full, flat); } if (sparks) r.render(hot, cam); return true;
+    if (c || white > .01) { r.setRenderTarget(rt); r.clear(true, true, false); r.render(soft, cam); r.setRenderTarget(null); }
+    r.clear(); if (o.gear) r.render(stage, cam); r.render(solid, cam); if (c || white > .01) { const m = (o.mask || []).slice(0, CAPS), u = lay.uniforms; u.uN.value = m.length; m.forEach((q, i) => { u.uC.value[i].set(...q[0], ...q[1]); u.uR.value[i] = q[2]; }); u.uS.value.set(v.W, v.H); r.render(full, flat); } if (sparks) r.render(hot, cam); return true;
   }
   function warm() { // compile and upload everything once, out of sight, so that the first bang does not stutter
     const n = { type: 'g', t: 0, bang: 0, pos: V(0, 0, -6), start: V(0, 1, -.5), rot: 1 }, m = { ...n, type: 's', pos: V(1, 0, -5) }; const keep = r.getRenderTarget(), q = new T.WebGLRenderTarget(8, 8); try { draw([n, m], 120, { W: 8, H: 8, F: 8, cx: 4, cy: 4, eye: 1.4, A: null }); } catch (e) { console.warn('fx', e); } drop(n); drop(m); r.setRenderTarget(keep); r.clear(); q.dispose();
   }
-  return { load, draw, drop, flight, path, spread, thick, DOME, LIFE, get ready() { return ready; }, slow() { scale = .34; }, set scale(v) { scale = v; },
+  return { load, look, draw, drop, flight, path, spread, thick, DOME, LIFE, stage, soft, cam, bare, shade, renderer: r, get ready() { return ready; }, slow() { scale = .34; }, set scale(v) { scale = v; },
+    size(w, h) { r.setPixelRatio(ratio); r.setSize(w, h, false); }, low() { ratio = Math.min(ratio, 1.2); }, // slower phones
     // where a screen point lies, d metres away from the eye
     at(v, x, y, d) { look(v); return V((x - v.cx) / v.F * d, -(y - v.cy) / v.F * d, -d).applyMatrix4(cam.matrixWorld); } };
 }

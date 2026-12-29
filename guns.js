@@ -1,6 +1,7 @@
 'use strict';
-/* First-person guns in three.js r149. The guns drawn in code below are only a stand-in until the scanned and hand-made
-   models in assets/ have loaded (see CREDITS.md); then load() swaps them in, together with real arms.
+/* First-person guns in three.js r149: 0 pistol, 1 rifle, 2 sniper, 3 M4, 4 SMG, 5 pump shotgun. The guns drawn in code below are only
+   a stand-in until the models in assets/ have loaded (see CREDITS.md); then load() swaps the first three in, together with real arms,
+   and more() brings the other three, which have to be found on the map anyway. The world itself is drawn elsewhere (nades.js).
    Axes: forward = -z, up = +y, right = +x, metres. Side profiles are lists of [forward, up]. Bore is at y = 0. */
 function makeGuns(canvas, still) {
   const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a);
@@ -223,24 +224,28 @@ function makeGuns(canvas, still) {
   let real = null; // { arms, frag, can, tex } once everything is here
   const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error(src)); i.src = src; });
   const shrink = (i, max) => { if (Math.max(i.width, i.height) <= max) return i; const k = max / Math.max(i.width, i.height), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); return c; };
+  const small = (navigator.deviceMemory || 8) <= 3;
+  const pack = (base, v, name) => Promise.all(['json', 'bin'].map(e => fetch(base + name + '.' + e + v).then(q => { if (!q.ok) throw Error(name); return e === 'bin' ? q.arrayBuffer() : q.json(); })));
+  const picMap = async (base, v, n, srgb) => { const t = new T.Texture(shrink(await picture(base + n + v), small ? 1024 : 2560)); t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; if (srgb) t.encoding = T.sRGBEncoding; t.needsUpdate = true; return t; };
+  const sheet = async (base, v, n, o) => { const [c, nor, orm] = await Promise.all([picMap(base, v, n + '_c.webp', true), picMap(base, v, n + '_n.jpg'), picMap(base, v, n + '_o.webp')]); return new T.MeshStandardMaterial({ map: c, normalMap: nor, roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1, ...o }); };
+  const unpack = (head, data) => n => { // stored as 16 bit steps around a centre
+    const d = head[n], g = new T.BufferGeometry(), q = new Int16Array(data, d.p, d.n * 3), p = new Float32Array(d.n * 3); for (let i = 0; i < p.length; i++) p[i] = q[i] / 32767 * d.s + d.c[i % 3];
+    const u = new T.BufferAttribute(new Uint16Array(data, d.uv, d.n * 2), 2, true); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(new Int8Array(data, d.nn, d.n * 4), 4, true)); g.setAttribute('uv', u); g.setAttribute('uv2', u); g.setIndex(new T.BufferAttribute(new Uint16Array(data, d.ix, d.i), 1));
+    if (d.si) { g.setAttribute('skinIndex', new T.BufferAttribute(new Uint8Array(data, d.si, d.n * 4), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(new Uint8Array(data, d.sw, d.n * 4), 4, true)); } return g; };
   async function load(base, v) {
-    const small = (navigator.deviceMemory || 8) <= 3, get = n => fetch(base + n + v).then(q => { if (!q.ok) throw Error(n); return q; });
-    const [head, data] = await Promise.all([get('models.json').then(q => q.json()), get('models.bin').then(q => q.arrayBuffer())]);
-    const map = async (n, srgb) => { const t = new T.Texture(shrink(await picture(base + n + v), small ? 1024 : 2048)); t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; if (srgb) t.encoding = T.sRGBEncoding; t.needsUpdate = true; return t; };
+    const [head, data] = await pack(base, v, 'models'), map = (n, srgb) => picMap(base, v, n, srgb);
     const mats = {}; await Promise.all([['akm', 1.15], ['snp', 1.1], ['acc', 1], ['pst', 1.15], ['mk2', 1.1], ['can', 1], ['arm', .8]].map(async ([n, env]) => {
       const [map1, nor, orm] = await Promise.all([map(n + '_c.webp', true), map(n + '_n.jpg'), n === 'arm' ? null : map(n + '_o.webp')]);
       mats[n] = new T.MeshStandardMaterial({ map: map1, normalMap: nor, roughness: orm ? 1 : .82, metalness: orm ? 1 : 0, ...(orm ? { roughnessMap: orm, metalnessMap: orm, aoMap: orm } : {}), envMapIntensity: env });
     }));
     mats.arm.color.setRGB(.74, .72, .72); mats.glass = new T.MeshStandardMaterial({ color: col('#1b2a44'), roughness: .03, metalness: .95, envMapIntensity: 2.2 });
-    const geo = n => { // stored as 16 bit steps around a centre
-      const d = head[n], g = new T.BufferGeometry(), q = new Int16Array(data, d.p, d.n * 3), p = new Float32Array(d.n * 3); for (let i = 0; i < p.length; i++) p[i] = q[i] / 32767 * d.s + d.c[i % 3];
-      const u = new T.BufferAttribute(new Uint16Array(data, d.uv, d.n * 2), 2, true); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(new Int8Array(data, d.nn, d.n * 4), 4, true)); g.setAttribute('uv', u); g.setAttribute('uv2', u); g.setIndex(new T.BufferAttribute(new Uint16Array(data, d.ix, d.i), 1)); return g; };
+    const geo = unpack(head, data);
     const part = (g, n, at) => { const o = new T.Mesh(geo(n), mats[head[n].mat]); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; if (at) { o.geometry.translate(-at[0], -at[1], -at[2]); const s = sub(g); s.position.set(...at); s.add(o); return s; } g.add(o); return o; };
     const box = (g, n, at) => { const s = sub(g); part(s, n, at); return s; };
 
     /* the arms: joints as measured on the model, hand at the origin, fingers to -z, back of the hand up, thumb to -x */
     const A = head.arm, J = A.bones.map(b => V(...(b === 'Forearm' ? [0, 0, 0] : A.joints[b]))), REST = V(...A.joints.Forearm).normalize(), up1 = i => i < 2 ? (i ? 0 : -1) : (i - 2) % 3 ? i - 1 : 0;
-    const armGeo = geo('arm'); armGeo.setAttribute('skinIndex', new T.BufferAttribute(new Uint8Array(data, A.si, A.n * 4), 4)); armGeo.setAttribute('skinWeight', new T.BufferAttribute(new Uint8Array(data, A.sw, A.n * 4), 4, true));
+    const armGeo = geo('arm');
     const thumb = J[3].clone().sub(J[2]).normalize(), bend = thumb.clone().cross(V(.75, -.45, -.35)).normalize(), tq = new T.Quaternion(), tv = V(0, 0, 0), te = new T.Euler();
     const makeArm = left => {
       const top = new T.Group(), root = new T.Group(), mesh = new T.SkinnedMesh(armGeo, mats.arm), bones = A.bones.map((n, i) => { const b = new T.Bone(); b.position.copy(J[i]); return b; });
@@ -277,17 +282,17 @@ function makeGuns(canvas, still) {
 
     const list = [];
     { const g = new T.Group(); part(g, 'pst.body'); const slide = box(g, 'pst.slide'), mag = box(g, 'pst.mag'), trig = part(g, 'pst.trigger', [0, -.0215, -.031]), hammer = part(g, 'pst.hammer', [0, -.0125, .0475]);
-      list.push({ g, slide, mag, trig, hammer, muzzle: [0, 0, -.16], port: [.012, .012, -.03], hip: [.036, -.082, -.36], ads: [0, -.0178, -.345], len: [-.08, .16, -.12, .024] }); }
+      list.push({ kind: 'pistol', g, slide, mag, trig, hammer, muzzle: [0, 0, -.16], port: [.012, .012, -.03], hip: [.036, -.082, -.36], ads: [0, -.0178, -.345], len: [-.08, .16, -.12, .024] }); }
     { const g = new T.Group(); part(g, 'akm.body'); const slide = box(g, 'akm.slide'), mag = sub(g); part(mag, 'akm.mag', [0, -.022, -.14]); const trig = part(g, 'akm.trigger', [0, -.034, .068]); optic(g, .0025);
-      list.push({ g, slide, mag, trig, muzzle: [0, 0, -.56], port: [.022, .022, -.05], hip: [.050, -.110, -.38], ads: [0, -.074, -.185], len: [-.43, .56, -.225, .055] }); }
+      list.push({ kind: 'akm', g, slide, mag, trig, muzzle: [0, 0, -.56], port: [.022, .022, -.05], hip: [.050, -.110, -.38], ads: [0, -.074, -.185], len: [-.43, .56, -.225, .055] }); }
     { const g = new T.Group(); for (const n of ['body', 'wrap', 'scope', 'glass']) part(g, 'snp.' + n); const slide = box(g, 'snp.slide'), mag = box(g, 'snp.mag'), trig = part(g, 'snp.trigger', [0, -.045, .125]);
-      list.push({ g, slide, mag, trig, muzzle: [0, 0, -.77], port: [.012, .012, .03], hip: [.052, -.105, -.40], ads: [0, -.0348, -.2], len: [-.48, .76, -.165, .05] }); }
-    for (const G of list) { G.lh = sub(G.g); G.rh = sub(G.g); G.g.visible = false; scene.add(G.g); G.real = true; }
+      list.push({ kind: 'bolt', g, slide, mag, trig, muzzle: [0, 0, -.77], port: [.012, .012, .03], hip: [.052, -.105, -.40], ads: [0, -.0348, -.2], len: [-.48, .76, -.165, .05] }); }
+    const ready = G => { G.lh = sub(G.g); G.rh = sub(G.g); G.g.visible = false; scene.add(G.g); G.real = true; }; list.forEach(ready);
 
     /* grenades: the frag as modelled; the smoke can wears the same fuse */
     const nade = smoke => { const g = new T.Group(), o = { g }; if (smoke) { const pts = [[.0001, -.062], [.026, -.062], [.0285, -.0605], [.0295, -.058], [.0285, -.056], [.0285, .046], [.0295, .048], [.0285, .0505], [.024, .053], [.012, .055], [.0001, .055]].map(q => new T.Vector2(...q)), lathe = new T.LatheGeometry(pts, 40), at = lathe.attributes.uv, y = lathe.attributes.position; for (let i = 0; i < at.count; i++) at.setXY(i, at.getX(i), 1 - (y.getY(i) + .062) / .117); lathe.setAttribute('uv2', at); const m = new T.Mesh(lathe, mats.can); m.rotation.y = -.75; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); } else part(g, 'mk2.body');
       const top = sub(g); if (smoke) top.position.y = .0125; part(top, 'mk2.top'); o.lever = part(top, 'mk2.lever', [.004, .064, 0]); o.pin = part(top, 'mk2.pin'); o.ring = part(top, 'mk2.ring'); return o; };
-    real = { list, pose, moved, blend, F, right: makeArm(false), left: makeArm(true), nade, mats, frag: nade(false), can: nade(true), geo, part }; { const g = new T.Group(), a = part(g, 'mk2.pin'), b = part(g, 'mk2.ring'); g.position.set(-.046, -.088, -.114); g.visible = false; real.pulled = g; real.left.hand.add(g); }
+    real = { list, pose, moved, blend, F, ready, optic, right: makeArm(false), left: makeArm(true), nade, mats, frag: nade(false), can: nade(true), geo, part }; { const g = new T.Group(), a = part(g, 'mk2.pin'), b = part(g, 'mk2.ring'); g.position.set(-.046, -.088, -.114); g.visible = false; real.pulled = g; real.left.hand.add(g); }
     const throwing = new T.Group(); scene.add(throwing); real.throwing = throwing; throwing.visible = false; for (const n of [real.frag, real.can]) { n.g.visible = false; }
     const tip = (a, b, c) => { const f = F.grip.slice(); f[0] = a; f[1] = b; f[2] = c; return f; }; // index finger on the trigger
     const [P0, P1, P2] = list;
@@ -307,6 +312,21 @@ function makeGuns(canvas, still) {
       L: { low: pose([-.17, -.44, -.36], [.4, .6, -1.2], [-.24, -.76, -.04], F.hook, true), ring: pose([-.036, -.046, -.355], [.10, .95, -1.15], [-.20, -.34, -.07], F.hook, true), pull: pose([-.125, -.072, -.300], [.05, .70, -1.15], [-.26, -.35, .0], F.hook, true) } };
     guns.forEach(G => scene.remove(G.g)); guns = list; last = -1;
     for (const t of Object.values(mats)) for (const k of ['map', 'normalMap', 'roughnessMap']) if (t[k] && r.initTexture) r.initTexture(t[k]);
+  }
+  /* the second pack: M4, SMG and pump gun for the hand; cover, loot and the soldier for the world (kept in gear, used by nades.js) */
+  let gear = null, gearing = null; const getGear = (base, v) => gearing ||= pack(base, v, 'gear').then(([head, data]) => gear = { head, geo: unpack(head, data), sheet: (n, o) => sheet(base, v, n, o) });
+  async function more(base, v) {
+    const { geo } = await getGear(base, v), mat = await gear.sheet('g2', { envMapIntensity: 1.15 }), { pose, F, ready } = real, tip = (a, b, c) => { const f = F.grip.slice(); f[0] = a; f[1] = b; f[2] = c; return f; };
+    const part = (g, n, at) => { const o = new T.Mesh(geo(n), mat); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; if (at) o.geometry.translate(-at[0], -at[1], -at[2]); const s = sub(g); if (at) s.position.set(...at); s.add(o); return s; }, own = (g, n) => { const s = sub(g); part(s, n); return s; };
+    const L = [];
+    { const g = new T.Group(); for (const n of ['body', 'optic']) part(g, 'm4.' + n); L.push({ kind: 'm4', g, slide: own(g, 'm4.slide'), bolt: own(g, 'm4.bolt'), mag: own(g, 'm4.mag'), trig: part(g, 'm4.trigger', [-.001, -.0618, .070]), muzzle: [0, 0, -.41], port: [.020, .006, -.02], hip: [.050, -.112, -.43], ads: [0, -.068, -.20], len: [-.44, .41, -.24, .115],
+      R: pose([.020, -.108, .138], [-.34, .13, -1.44], [.13, -.31, .45], tip(.16, .50, .30)), L: pose([-.006, -.056, -.215], [.22, .72, 2.85], [-.16, -.28, .14], F.support, true), mL: pose([-.024, -.170, -.045], [-.05, .35, -1.35], [-.18, -.40, .20], F.mag, true), cR: pose([.030, .034, .160], [-.10, .45, -.85], [.16, -.18, .46], F.hook) }); }
+    { const g = new T.Group(); part(g, 'smg.body'); L.push({ kind: 'smg', g, slide: own(g, 'smg.slide'), bolt: own(g, 'smg.bolt'), mag: own(g, 'smg.mag'), trig: sub(g), muzzle: [0, 0, -.185], port: [.018, .008, -.02], hip: [.042, -.085, -.44], ads: [0, -.0405, -.34], len: [-.165, .185, -.225, .055],
+      R: pose([.021, -.092, .098], [-.16, .10, -1.45], [.12, -.30, .42], tip(.20, .50, .30)), L: pose([-.020, -.078, -.128], [.0, .16, -1.45], [-.15, -.32, .16], F.support, true), mL: pose([-.020, -.150, -.075], [-.05, .35, -1.35], [-.18, -.38, .20], F.mag, true), cL: pose([-.042, .018, -.110], [.10, .5, -1.0], [-.20, -.26, .16], F.hook, true) }); }
+    { const g = new T.Group(); part(g, 'pmp.body'); const pump = own(g, 'pmp.pump'), slide = own(g, 'pmp.slide'); L.push({ kind: 'pump', g, slide, pump, mag: sub(g), trig: part(g, 'pmp.trigger', [0, -.0241, .188]), muzzle: [0, 0, -.44], port: [.018, .010, .07], hip: [.050, -.104, -.44], ads: [0, -.038, -.29], len: [-.55, .44, -.16, .035],
+      R: pose([.021, -.040, .262], [-.40, .16, -1.20], [.13, -.27, .58], tip(.22, .52, .30)), L: pose([-.004, -.052, -.137], [.20, .72, 2.85], [-.17, -.28, .20], F.support, true), mL: pose([-.012, -.082, .070], [.35, .62, 2.80], [-.18, -.34, .32], F.mag, true) }); }
+    { const s = new T.Group(), hull = M('#a81f1c', .55, .02), y = [[.0001, 0], [.0098, 0], [.0098, .044], [.0001, .046]].map(q => new T.Vector2(...q)), z = [[.0001, -.014], [.0106, -.014], [.0106, -.0115], [.0100, -.011], [.0100, .002], [.0001, .002]].map(q => new T.Vector2(...q)); s.add(new T.Mesh(new T.LatheGeometry(y, 20), hull), new T.Mesh(new T.LatheGeometry(z, 20), brass)); s.visible = false; real.left.hand.add(s); s.position.set(-.012, -.052, -.090); s.rotation.set(Math.PI / 2 - .2, 0, .5); real.shell = s; real.hull = hull; } // a cartridge between the fingers
+    for (const G of L) { ready(G); guns.push(G); } for (const k of ['map', 'normalMap', 'roughnessMap']) r.initTexture?.(mat[k]); last = -1;
   }
 
   /* ---------- flash, smoke, shells ---------- */
@@ -336,33 +356,43 @@ function makeGuns(canvas, still) {
     [[0, [0, 0, 0, 0, 0, 0]], [.16, [-.02, .10, -.02, .42, .42, -.42]], [.56, [-.02, .095, -.02, .38, .4, -.46]], [.66, [-.02, .07, .0, .18, .16, -.1]], [.80, [-.02, .07, .0, .18, .16, -.1]], [1, [0, 0, 0, 0, 0, 0]]],
     [[0, [0, 0, 0, 0, 0, 0]], [.14, [-.012, .125, -.09, .34, .42, -.5]], [.58, [-.012, .12, -.09, .3, .42, -.55]], [.68, [-.02, .05, -.10, .1, .2, -.28]], [.82, [-.02, .05, -.09, .1, .2, -.28]], [1, [0, 0, 0, 0, 0, 0]]],
     [[0, [0, 0, 0, 0, 0, 0]], [.12, [-.02, .05, -.02, .14, .22, -.2]], [.22, [-.012, .115, -.08, .28, .4, -.5]], [.6, [-.012, .11, -.08, .26, .4, -.52]], [.7, [-.02, .05, -.03, .1, .18, -.15]], [.88, [-.02, .05, -.03, .1, .18, -.15]], [1, [0, 0, 0, 0, 0, 0]]]];
-  const FETCH = [[.10, .16, .30, .36, .50, .56, .64], [.10, .17, .30, .36, .51, .575, .63], [.20, .26, .38, .42, .55, .60, .67]]; // let go, drop, hand down, new mag, at well, seated, hand leaves
+  TILT.push(TILT[1], [[0, [0, 0, 0, 0, 0, 0]], [.14, [-.012, .10, -.03, .30, .40, -.45]], [.58, [-.012, .095, -.03, .28, .40, -.48]], [.68, [-.01, .05, -.02, .12, .30, -.25]], [.82, [-.01, .05, -.02, .12, .30, -.25]], [1, [0, 0, 0, 0, 0, 0]]], [[0, [0, 0, 0, 0, 0, 0]], [.10, [-.03, .075, -.05, .20, .34, -.62]], [.88, [-.03, .075, -.05, .20, .34, -.62]], [1, [0, 0, 0, 0, 0, 0]]]);
+  const FETCH = [[.10, .16, .30, .36, .50, .56, .64], [.10, .17, .30, .36, .51, .575, .63], [.20, .26, .38, .42, .55, .60, .67]]; FETCH.push(FETCH[1], FETCH[1], FETCH[1]); // let go, drop, hand down, new mag, at well, seated, hand leaves
   let W = 1, H = 1, tall = true, ads = 0, now = 0, shotAge = 9, flashAge = 9, swap = 0, last = -1, expo = 1.05, wantExpo = 1.05, tip = [0, 0], ratio = Math.min(devicePixelRatio || 1, 2);
   const tmp = V(0, 0, 0);
   const world = (G, p) => tmp.set(...p).applyMatrix4(G.g.matrixWorld);
-  const KICK = [{ z: .9, rx: 5.6, y: .1, ry: .8, rz: 1.2, fl: .27 }, { z: .95, rx: 1.7, y: .06, ry: .7, rz: .9, fl: .36 }, { z: 2.9, rx: 5.2, y: .4, ry: .5, rz: 1.6, fl: .66 }];
+  const KICK = [{ z: .9, rx: 5.6, y: .1, ry: .8, rz: 1.2, fl: .27 }, { z: .95, rx: 1.7, y: .06, ry: .7, rz: .9, fl: .36 }, { z: 2.9, rx: 5.2, y: .4, ry: .5, rz: 1.6, fl: .66 }, { z: .8, rx: 1.4, y: .05, ry: .55, rz: .7, fl: .32 }, { z: .65, rx: 1.5, y: .05, ry: .7, rz: .8, fl: .25 }, { z: 2.3, rx: 6.4, y: .3, ry: .7, rz: 1.6, fl: .62 }];
+  const BIG = [2, 5], gunOf = i => guns[i] || guns[1]; // BIG: guns with a heavy blast. gunOf: the rifle stands in while the second pack is on its way
 
   const clamp1 = v => Math.max(0, Math.min(1, v));
   // slide, bolt, magazine, trigger and both hands of a real gun
-  function handle(G, i, p, c, empty) {
+  function handle(G, i, p, c, empty, n) { // n: cartridges that go into the pump gun
+    if (!G.R) return;
     const { right, left, blend, moved } = real, pull = clamp1(1.35 - shotAge / .11), f = FETCH[i]; let back = 0, lift = 0;
     if (i === 0) { back = shotAge < .08 ? Math.sin(shotAge / .08 * Math.PI) * .031 : 0; if (empty && (p < 0 || p < .755)) back = .031; }
     if (i === 1) { back = shotAge < .085 ? Math.sin(shotAge / .085 * Math.PI) * .082 : 0; if (p >= 0) back = key(p, [[.715, 0], [.768, .085], [.785, .085], [.80, 0]]); }
     if (i === 2) { const k = p >= 0 ? key(p, [[.03, [0, 0]], [.08, [1, 0]], [.15, [1, 1]], [.74, [1, 1]], [.80, [1, 0]], [.85, [0, 0]]]) : c >= 0 ? key(c, [[.12, [0, 0]], [.28, [1, 0]], [.44, [1, 1]], [.52, [1, 1]], [.68, [1, 0]], [.80, [0, 0]]]) : [0, 0]; lift = k[0] * 1.12; back = k[1] * .088; }
+    if (G.kind === 'm4') { const q = p >= 0 ? key(p, [[.715, 0], [.768, .07], [.785, .07], [.80, 0]]) : 0; back = q; G.bolt.position.z = Math.max(q * .8, shotAge < .07 ? Math.sin(shotAge / .07 * Math.PI) * .055 : 0); }
+    if (G.kind === 'smg') { back = p >= 0 ? key(p, [[.735, 0], [.79, .07], [.81, .07], [.825, 0]]) : 0; G.bolt.position.z = Math.max(back * .5, shotAge < .055 ? Math.sin(shotAge / .055 * Math.PI) * .034 : 0); }
+    let pumped = 0; if (G.kind === 'pump') { pumped = c >= 0 ? key(c, [[.06, 0], [.36, 1], [.46, 1], [.76, 0]]) : p >= 0 && empty ? key(p, [[.89, 0], [.93, 1], [.945, 1], [.975, 0]]) : 0; G.pump.position.z = pumped * .082; back = pumped * .068; }
     G.slide.position.z = back; G.slide.rotation.z = lift; G.trig.rotation.x = -.28 * pull; if (G.hammer) G.hammer.rotation.x = -Math.min(1, back / .02) * .7;
 
     // left hand: hold the gun, fetch a new magazine
-    let L = G.L; const well = [0, i === 0 ? -.125 : -.05, i === 0 ? .02 : -.03], far = [-.12, -.30, .06];
-    if (p >= 0) { const m = G.mL, k = [[0, G.L], [f[0] - .035, m], [f[0], m], [f[1], moved(m, well, true)], [f[2], moved(m, far, true)], [f[3], moved(m, far, true)], [f[4], moved(m, well, true)], [f[5], m], [f[6] - .02, m]];
-      k.push([f[6] + .13, G.L]); L = blend(p, k); }
-    const on = p >= f[0] - .002 && p < f[5]; if (on) G.mag.position.set(-L.at.x - (-G.mL.at.x), L.at.y - G.mL.at.y, L.at.z - G.mL.at.z); else G.mag.position.set(0, 0, 0);
-    G.mag.rotation.x = on && i === 1 ? key(p, [[f[0], 0], [f[1], .32], [f[2], .7], [f[3], .5], [f[4], .32], [f[5], 0]]) : 0; left.set(L);
+    let L = pumped ? moved(G.L, [0, 0, pumped * .082], true) : G.L; const well = [0, i === 0 ? -.125 : -.05, i === 0 ? .02 : -.03], far = [-.12, -.30, .06];
+    if (real.shell) real.shell.visible = false;
+    if (p >= 0 && G.kind === 'pump') { // one cartridge after the other: down for it, up to the port, in
+      const m = G.mL, down = moved(m, [-.10, -.26, .08], true), at = moved(m, [-.004, -.045, -.004], true), k = [[0, G.L]], d = .84 / n; for (let j = 0; j < n; j++) { const a = .03 + j * d; k.push([a + d * .30, down], [a + d * .36, down], [a + d * .66, at], [a + d * .84, m]); if (p > a + d * .32 && p < a + d * .84) real.shell.visible = true; } k.push([.89, L]); L = p > .89 ? L : blend(p, k);
+    } else if (p >= 0) { const m = G.mL, k = [[0, G.L], [f[0] - .035, m], [f[0], m], [f[1], moved(m, well, true)], [f[2], moved(m, far, true)], [f[3], moved(m, far, true)], [f[4], moved(m, well, true)], [f[5], m], [f[6] - .02, m]];
+      if (G.cL) k.push([.725, G.cL], [.735, G.cL], [.79, moved(G.cL, [0, 0, .07], true)], [.81, moved(G.cL, [.008, 0, .07], true)], [.85, moved(G.cL, [.05, .01, .05], true)], [.96, G.L]); else k.push([f[6] + .13, G.L]); L = blend(p, k); }
+    const on = p >= f[0] - .002 && p < f[5] && G.kind !== 'pump'; if (on) G.mag.position.set(-L.at.x - (-G.mL.at.x), L.at.y - G.mL.at.y, L.at.z - G.mL.at.z); else G.mag.position.set(0, 0, 0);
+    G.mag.rotation.x = on && (i === 1 || i === 3 || i === 4) ? key(p, [[f[0], 0], [f[1], .32], [f[2], .7], [f[3], .5], [f[4], .32], [f[5], 0]]) : 0; left.set(L);
 
     // right hand: grip, and the bolt or charging handle
     let R = G.R; const b = a => moved(G.cR, a);
     if (i === 1 && p > .6) R = blend(p, [[.625, G.R], [.70, b([.012, 0, 0])], [.715, b([0, 0, 0])], [.768, b([0, 0, .085])], [.785, b([.004, 0, .085])], [.82, b([.045, -.02, .06])], [.93, G.R]]);
     if (i === 2 && (p >= 0 || c >= 0)) { const kx = .036, ky = -.024, at = (l, z) => { const a = l * 1.12; return b([kx * Math.cos(a) - ky * Math.sin(a) - kx, kx * Math.sin(a) + ky * Math.cos(a) - ky, z * .088]); };
       R = p >= 0 ? blend(p, [[0, G.R], [.03, at(0, 0)], [.08, at(1, 0)], [.15, at(1, 1)], [.23, G.R], [.67, G.R], [.735, at(1, 1)], [.80, at(1, 0)], [.85, at(0, 0)], [.94, G.R]]) : blend(c, [[0, G.R], [.12, at(0, 0)], [.28, at(1, 0)], [.44, at(1, 1)], [.52, at(1, 1)], [.68, at(1, 0)], [.80, at(0, 0)], [1, G.R]]); }
+    if (G.kind === 'm4' && p > .6) R = blend(p, [[.625, G.R], [.70, b([.012, .01, 0])], [.715, b([0, 0, 0])], [.768, b([0, 0, .07])], [.785, b([.004, 0, .07])], [.82, b([.05, -.02, .07])], [.93, G.R]]);
     right.set(R, R === G.R ? pull : 0);
   }
   /* Throwing: the gun goes down, the hands come up with the grenade, the pin is pulled, the arm swings, and the gun returns.
@@ -381,7 +411,7 @@ function makeGuns(canvas, still) {
   }
 
   const api = {
-    fx: null, load, WIND, get ready() { return !!real; }, get real() { return real; }, renderer: r, scene, cam, sun,
+    load, more, getGear, WIND, room, get gear() { return gear; }, get expo() { return expo; }, small, get ready() { return !!real; }, get real() { return real; }, renderer: r, scene, cam, sun,
     throwNade(type, t) { toss = { type, t }; }, dropNade() { toss = null; }, get busy() { return !!toss; },
     boom(k, v) { boomLight.position.set(...v).multiplyScalar(1.2); boomLight.userData.k = Math.max(boomLight.userData.k || 0, k); }, // k: strength, v: direction as seen by the eye
     size(w, h) { W = w; H = h; tall = W < H; r.setPixelRatio(ratio); r.setSize(W, H, false); cam.aspect = W / H; cam.fov = tall ? 60 : 46; cam.updateProjectionMatrix(); },
@@ -389,13 +419,13 @@ function makeGuns(canvas, still) {
     light(k) { wantExpo = .5 + k * .95; }, // brightness of the real scene, 0 to 1
     muzzle: () => tip,
     shot(i) { const k = KICK[i], s = still ? .3 : 1; shotAge = flashAge = 0; spring.z[1] += k.z * s; spring.rx[1] += k.rx * s; spring.y[1] += k.y * s; spring.ry[1] += rnd(-k.ry, k.ry) * s; spring.rz[1] += rnd(-k.rz, k.rz) * s;
-      fire.material.map = flashTex[Math.floor(Math.random() * 3)]; fire.material.rotation = rnd(0, 6.3); if (i !== 2) api.eject(i); api.puff(i, i === 2 ? 6 : 1); },
+      fire.material.map = flashTex[Math.floor(Math.random() * 3)]; fire.material.rotation = rnd(0, 6.3); if (!BIG.includes(i)) api.eject(i); api.puff(i, BIG.includes(i) ? 6 : 1); },
     jolt(y, z, roll = 0) { if (still) return; spring.y[1] += y; spring.z[1] += z; spring.rz[1] += roll; },
-    eject(i) { const s = shells[shellAt++ % shells.length], G = guns[i], u = s.userData; world(G, G.port); s.position.copy(tmp); s.visible = true; u.life = 1; u.v.set(rnd(.35, .75), rnd(.75, 1.15), rnd(.05, .4)); u.w.set(rnd(-20, 20), rnd(-14, 14), rnd(-26, 26)); s.rotation.set(1.57, 0, rnd(-.4, .4)); s.scale.set(...[[1, .5, 1], [1, 1, 1], [1.45, 1.45, 1.45]][i]); },
-    puff(i, n) { for (let j = 0; j < n; j++) { const s = smoke[smokeAt++ % smoke.length]; world(guns[i], guns[i].muzzle); s.position.copy(tmp).add(V(rnd(-.01, .01), rnd(-.01, .01), rnd(-.05, .02))); s.userData = { life: 1, k: rnd(.9, 1.5), v: V(rnd(-.06, .06), rnd(.07, .17), rnd(-.3, .05)), s: i === 2 ? .15 : .075 }; s.material.rotation = rnd(0, 6.3); } },
-    draw(s) { // s: t, dt, gun, scoped, show, reload (0..1 or -1), empty, cycle (0..1 or -1)
-      const G = guns[s.gun], dt = s.dt; now += dt; shotAge += dt; flashAge += dt;
-      if (last !== s.gun) { last = s.gun; swap = 1; ads = 0; guns.forEach((q, i) => q.g.visible = i === s.gun); }
+    eject(i) { const s = shells[shellAt++ % shells.length], G = gunOf(i), u = s.userData; s.material = i === 5 && real?.hull || brass; world(G, G.port); s.position.copy(tmp); s.visible = true; u.life = 1; u.v.set(rnd(.35, .75), rnd(.75, 1.15), rnd(.05, .4)); u.w.set(rnd(-20, 20), rnd(-14, 14), rnd(-26, 26)); s.rotation.set(1.57, 0, rnd(-.4, .4)); s.scale.set(...[[1, .5, 1], [1, 1, 1], [1.45, 1.45, 1.45], [.85, .95, .85], [1, .5, 1], [2.1, 1.2, 2.1]][i]); },
+    puff(i, n) { for (let j = 0; j < n; j++) { const s = smoke[smokeAt++ % smoke.length]; world(gunOf(i), gunOf(i).muzzle); s.position.copy(tmp).add(V(rnd(-.01, .01), rnd(-.01, .01), rnd(-.05, .02))); s.userData = { life: 1, k: rnd(.9, 1.5), v: V(rnd(-.06, .06), rnd(.07, .17), rnd(-.3, .05)), s: BIG.includes(i) ? .15 : .075 }; s.material.rotation = rnd(0, 6.3); } },
+    draw(s) { // s: t, dt, gun, scoped, show, reload (0..1 or -1), empty, cycle (0..1 or -1), shells
+      const G = gunOf(s.gun), dt = s.dt; now += dt; shotAge += dt; flashAge += dt;
+      if (last !== s.gun) { last = s.gun; swap = 1; ads = 0; guns.forEach(q => q.g.visible = q === G); }
       swap = Math.max(0, swap - dt * 4); ads += ((s.scoped ? 1 : 0) - ads) * (1 - Math.exp(-dt * 16)); expo += (wantExpo - expo) * Math.min(1, dt * 3); r.toneMappingExposure = expo;
       for (let left = Math.min(dt, .1); left > 0; left -= 1 / 120) { const h = Math.min(left, 1 / 120); for (const n in spring) { const q = spring[n]; q[1] += (-420 * q[0] - 23 * q[1]) * h; q[0] += q[1] * h; } }
       const p = s.reload, R = p >= 0 ? key(p, TILT[s.gun]) : [0, 0, 0, 0, 0, 0], sw = still ? 0 : 1 - ads * .85, up = swap * swap, c = s.cycle;
@@ -411,7 +441,7 @@ function makeGuns(canvas, still) {
       const tossed = toss && real ? (s.t - toss.t) / 1000 : -1; if (tossed > .95) toss = null; const away = toss && tossed >= 0 ? throwHands(tossed) : 0; G.g.visible = away < .98; if (away) { G.g.position.y -= away * .34; G.g.rotation.x -= away * .5; }
       if (real) { real.throwing.visible = tossed >= 0 && real.throwing.visible; real.right.top.visible = real.left.top.visible = true; if (away < .98 || !real.throwing.visible) for (const q of [real.right, real.left]) if (q.top.parent !== G.g) G.g.add(q.top); if (tossed > .10 && tossed < .78) throwHands(tossed); }
       const bk = boomLight.userData.k || 0; boomLight.intensity = bk * 15; boomLight.userData.k = bk > .004 ? bk * Math.exp(-dt * 9) : 0;
-      if (G.real) { if (!(tossed > .10 && tossed < .78)) handle(G, s.gun, p, c, s.empty); } else {
+      if (G.real) { if (!(tossed > .10 && tossed < .78)) handle(G, s.gun, p, c, s.empty, s.shells || 1); } else {
       if (G.stock) G.stock.visible = ads < .5; G.slide.position.z = back; G.slide.rotation.z = lift;
 
       // magazine and left hand
@@ -425,12 +455,11 @@ function makeGuns(canvas, still) {
       if (s.gun === 2) { const k = p >= 0 ? key(p, [[0, off], [.03, O], [.08, [0, 1, 0]], [.15, [0, 1, 1]], [.22, off], [.68, off], [.735, [0, 1, 1]], [.80, [0, 1, 0]], [.85, O], [.93, off]]) : c >= 0 ? key(c, [[0, off], [.12, O], [.28, [0, 1, 0]], [.44, [0, 1, 1]], [.52, [0, 1, 1]], [.68, [0, 1, 0]], [.80, O], [1, off]]) : off, on = 1 + k[0]; if (on > 0) G.rh.position.set(.042 * on, .062 * on + Math.max(0, k[1]) * .036, .004 * on + Math.max(0, k[2]) * .07); }
 
       }
-      G.g.updateMatrixWorld(true); world(G, G.muzzle); fire.visible = flashAge < .055 && s.show; const z = KICK[s.gun].fl * (1.15 - flashAge * 9) * rnd(.85, 1.15); fire.position.copy(tmp); fire.scale.set(z, z, 1); blaze.position.copy(tmp).add(V(0, .03, .05)); blaze.intensity = fire.visible ? (s.gun === 2 ? 9 : 5) : 0;
+      G.g.updateMatrixWorld(true); world(G, G.muzzle); fire.visible = flashAge < .055 && s.show; const z = KICK[s.gun].fl * (1.15 - flashAge * 9) * rnd(.85, 1.15); fire.position.copy(tmp); fire.scale.set(z, z, 1); blaze.position.copy(tmp).add(V(0, .03, .05)); blaze.intensity = fire.visible ? (BIG.includes(s.gun) ? 9 : 5) : 0;
       tmp.project(cam); tip = [(tmp.x + 1) / 2 * W, (1 - tmp.y) / 2 * H];
       for (const q of smoke) { const u = q.userData; if (u.life > 0) { u.life -= dt * 1.15; q.visible = u.life > 0; q.position.addScaledVector(u.v, dt); u.v.multiplyScalar(1 - dt * 1.4); const k = u.s * (1 + (1 - u.life) * 2.2) * u.k; q.scale.set(k, k, 1); q.material.opacity = Math.max(0, u.life) ** 1.4 * .6; } }
       for (const q of shells) { const u = q.userData; if (u.life > 0) { u.life -= dt * 1.1; q.visible = u.life > 0; u.v.y -= 4.6 * dt; q.position.addScaledVector(u.v, dt); q.rotation.x += u.w.x * dt; q.rotation.y += u.w.y * dt; q.rotation.z += u.w.z * dt; } }
-      // first the world with grenades, explosions and smoke, then gun and hands in front of it
-      r.autoClear = false; r.setClearColor(0, 0); r.clear(); const seen = !!(api.fx && s.world && api.fx.draw(s.world.list, s.t, s.world.view, s.world)); canvas.style.visibility = s.show || seen ? 'visible' : 'hidden'; if (seen) r.clearDepth();
+      canvas.style.visibility = s.show ? 'visible' : 'hidden';
       if (s.show) r.render(scene, cam);
     },
     icons() { // side views for the gun buttons

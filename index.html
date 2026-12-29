@@ -19,12 +19,12 @@ button:disabled{opacity:.45;cursor:not-allowed}
 [hidden]{display:none!important}
 #stage,#stage>canvas,#cam{position:absolute;inset:0;width:100%;height:100%}
 #stage{overflow:hidden;touch-action:none}
-#cam{object-fit:cover}#mid,#gun,#fx{pointer-events:none}
+#cam{object-fit:cover}#world,#mid,#gun,#fx{pointer-events:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div id="stage"><canvas id="demo"></canvas><video id="cam" playsinline muted autoplay hidden></video><canvas id="mid"></canvas><canvas id="gun"></canvas><canvas id="fx"></canvas></div>
+<div id="stage"><canvas id="demo"></canvas><video id="cam" playsinline muted autoplay hidden></video><canvas id="world"></canvas><canvas id="mid"></canvas><canvas id="gun"></canvas><canvas id="fx"></canvas></div>
 
 <style>
 .sheet{position:absolute;inset:0;overflow:auto;display:flex;padding:calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl));background:linear-gradient(90deg,rgba(44,26,51,.35),rgba(44,26,51,0))}
@@ -71,7 +71,7 @@ input::placeholder{color:var(--soft);opacity:.8}
     <span class="lab" id="roomsLab">Khule rooms</span><div id="rooms"></div><p id="roomsNone"></p>
     <label class="lab" for="code">Ya room ka code daalo</label><div class="join"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="4 akshar"><button id="go">Judo</button></div>
   </div>
-  <p class="safe">Khuli jagah mein khelo, road aur seedhiyon se door. Sirf unhe target karo jo khel rahe hain, aur asli jaisi dikhne wali toy gun mat pakdo. Camera ki video isi phone par rehti hai. Room mein sirf naam, team, kapdon ka rang (number mein, photo nahi), phone ki disha, distance aur score jaata hai. <a href="credits" target="_blank" rel="noopener">Models aur awaaz ke credits</a></p>
+  <p class="safe">Khuli jagah mein khelo, road aur seedhiyon se door. Sirf unhe target karo jo khel rahe hain, aur asli jaisi dikhne wali toy gun mat pakdo. Camera ki video isi phone par rehti hai. Room mein sirf naam, team, kapdon ka rang (number mein, photo nahi), phone ki disha, map par jagah, distance aur score jaata hai. <a href="credits" target="_blank" rel="noopener">Models aur awaaz ke credits</a></p>
   <p class="safe" id="iosTip" hidden>iPhone par full screen: Safari mein Share dabao, phir "Add to Home Screen". Ab game Home Screen wale icon se kholo.</p>
   <div class="tools"><button id="sound">Awaaz on</button><claude-share></claude-share></div>
 </section></main>
@@ -121,21 +121,26 @@ input::placeholder{color:var(--soft);opacity:.8}
 .score span{display:grid;grid-template-columns:repeat(3,8px);gap:3px}.score i{width:8px;height:8px;border-radius:50%;background:#fff}.score i.off{background:none;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
 #hud .score.us{border-color:#fff}#scoreB{background:#2563d9}#scoreR{background:#cf2532;flex-direction:row-reverse}
 #hud.team .score{display:flex}
-.under{display:flex;align-items:flex-start;gap:8px}#radar{width:84px;height:84px;flex:none}
+.under{display:flex;align-items:flex-start;gap:8px}#radar{width:104px;height:104px;flex:none;pointer-events:auto;cursor:pointer}
+#map{position:absolute;inset:0;margin:auto;width:min(92vw,78vh);height:min(92vw,78vh);pointer-events:auto;cursor:pointer}
 #feed{margin-left:auto;text-align:right;font-weight:600;font-size:15px}
 #feed div{background:var(--plate);border-radius:8px;padding:4px 10px;margin-bottom:4px;width:fit-content;margin-left:auto}
 #lock{position:absolute;left:50%;top:calc(50% + 62px);transform:translateX(-50%);background:var(--plate);border-radius:8px;padding:4px 12px;font-weight:600;font-size:15px;white-space:nowrap}
 #lock:empty{display:none}
 #guns{position:absolute;left:calc(12px + var(--sl));bottom:calc(18px + var(--sb))}
-#guns button{background:var(--plate);border-radius:14px;width:104px;height:54px;padding:0;font-size:14px}
+#guns button{background:var(--plate);border-radius:14px;width:104px;height:54px;padding:0;font-size:14px;position:relative}#guns button.dry{opacity:.5}#guns .n{position:absolute;right:7px;bottom:3px;font:800 13px/1 var(--disp);color:var(--soft)}
 #guns img{display:block;width:84px;height:30px;object-fit:contain;margin:auto;filter:brightness(0) invert(1);pointer-events:none}
-#nades{position:absolute;left:calc(12px + var(--sl));bottom:calc(82px + var(--sb));display:flex;gap:8px}
-#nades button{width:48px;height:48px;min-height:0}#nades svg{width:27px;height:29px;stroke:none}
+#nades{position:absolute;left:calc(12px + var(--sl));bottom:calc(82px + var(--sb));display:grid;grid-template-columns:48px 48px;gap:8px}
+#nades button{width:48px;height:48px;min-height:0;position:relative}#nades svg{width:27px;height:29px;stroke:none}
+#nades .n{position:absolute;right:-3px;top:-4px;min-width:19px;height:19px;border-radius:10px;background:var(--ink);color:var(--plum);font:800 15px/19px var(--disp);text-align:center;pointer-events:none}
+#med.need{background:#1f8f45}
+#bag{position:absolute;left:calc(126px + var(--sl));bottom:calc(84px + var(--sb));width:34px;height:42px;display:grid;place-items:center;font:800 19px/1 var(--disp)}#bag svg{position:absolute;inset:0;width:34px;height:42px}#bag b{position:relative;top:4px;text-shadow:0 1px 3px rgba(20,8,26,.9)}
+#rack{position:absolute;left:0;bottom:62px;display:grid;gap:6px}#rack:empty{display:none}
 @media(max-height:480px){#lock{top:calc(50% + 34px)}}
 .low-mid{position:absolute;left:50%;bottom:calc(18px + var(--sb));transform:translateX(-50%);display:grid;gap:4px;justify-items:center}
-#ammo{text-shadow:0 2px 6px rgba(20,8,26,.9);border-radius:10px;padding:0 12px;font:800 32px/1.15 var(--disp);text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+#ammo small{font-size:19px;color:var(--soft);margin-left:5px}#ammo{text-shadow:0 2px 6px rgba(20,8,26,.9);border-radius:10px;padding:0 12px;font:800 32px/1.15 var(--disp);text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
 #ammo.low{background:var(--hot)}
-#life{width:min(120px,30vw);height:20px;border-radius:7px;background:var(--plate);position:relative;overflow:hidden;border:2px solid rgba(255,246,238,.75)}
+#life{width:min(120px,28vw);height:20px;border-radius:7px;background:var(--plate);position:relative;overflow:hidden;border:2px solid rgba(255,246,238,.75)}
 #lifeBar{display:block;height:100%;width:100%;background:#fff}#life.low #lifeBar{background:var(--hot)}
 #lifeNum{position:absolute;inset:0;text-align:center;font:800 15px/16px var(--disp);color:var(--plum)}#life.low #lifeNum{color:#fff}
 #hud #fire{position:absolute;right:calc(16px + var(--sr));bottom:calc(22px + var(--sb));width:92px;height:92px;border-radius:50%;background:rgba(232,50,60,.88);border:3px solid #fff;touch-action:none}#fire svg{width:46px;height:46px;fill:#fff;stroke:none}
@@ -143,7 +148,7 @@ input::placeholder{color:var(--soft);opacity:.8}
 .side{position:absolute;right:calc(34px + var(--sr));bottom:calc(128px + var(--sb));display:grid;gap:10px}
 .side button{width:56px;height:56px}.side svg{width:32px;height:32px}
 .side button[aria-pressed=true]{background:var(--ink);color:var(--plum)}
-#hud.dead #fire,#hud.dead .side,#hud.dead #guns,#hud.dead #nades,#hud.dead #ammo{display:none}
+#hud.dead #fire,#hud.dead .side,#hud.dead #guns,#hud.dead #nades,#hud.dead #ammo,#hud.dead #bag{display:none}
 #load{position:absolute;inset:auto 16px 45%;margin:auto;max-width:360px;background:var(--plum);padding:16px;border-radius:12px}
 #load i{display:block;height:8px;background:rgba(255,255,255,.2);border-radius:4px;margin-top:8px;overflow:hidden}#load b{display:block;height:100%;width:0;background:var(--ink)}
 dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:16px 0 0;font-size:17px}dd{margin:0;font-weight:600;text-align:right}
@@ -151,13 +156,16 @@ dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:16px 0 0;font
 <div id="hud" hidden>
   <div class="topbox"><div class="bar"><div class="score" id="scoreB" role="img"><b>0</b><span></span></div><div id="clock">3:00</div><div class="score" id="scoreR" role="img"><b>0</b><span></span></div><div id="board"></div>
     <button class="ic" id="free" aria-label="Chuna hua target hatao" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><path d="M4 20L20 4" stroke="#ff4550"/></svg></button><button class="ic" id="full" aria-label="Full screen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button class="ic" id="quit" aria-label="Band karo"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
-  <div class="under"><canvas id="radar" width="192" height="192" hidden></canvas><div id="feed" aria-live="polite"></div></div></div>
+  <div class="under"><canvas id="radar" width="192" height="192" role="button" aria-label="Map" hidden></canvas><div id="feed" aria-live="polite"></div></div></div>
+  <canvas id="map" width="720" height="720" role="button" aria-label="Map band karo" hidden></canvas>
   <div id="lock"></div>
   <div id="nades">
     <button class="ic" id="frag" aria-label="Grenade phenko"><svg viewBox="0 0 26 28"><path d="M10 7V3h6l5 5" fill="none" stroke="#fff6ee" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="5" r="3" fill="none" stroke="#fff6ee" stroke-width="1.8"/><ellipse cx="13" cy="17.5" rx="8" ry="9.5" fill="#6f9a4a"/><path d="M5.5 14.5h15M5.5 20.5h15M10 8.8v17.4M16 8.8v17.4" stroke="#39552a" stroke-width="1.5"/></svg></button>
     <button class="ic" id="smoke" aria-label="Smoke phenko"><svg viewBox="0 0 26 28"><path d="M11 6V3h5l4 5" fill="none" stroke="#fff6ee" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="6" y="7" width="14" height="20" rx="3" fill="#aab3bd"/><path d="M6 13h14v6H6z" fill="#fff6ee"/><path d="M9 23h8" stroke="#5c6570" stroke-width="2"/></svg></button>
+    <button class="ic" id="wall" aria-label="Deewar lagao"><svg viewBox="0 0 26 28"><g fill="#d9b67a" stroke="#4a3622" stroke-width="1.3"><ellipse cx="8" cy="24" rx="6.6" ry="3.4"/><ellipse cx="18.5" cy="24" rx="6.6" ry="3.4"/><ellipse cx="13" cy="18.4" rx="6.6" ry="3.4"/><ellipse cx="4.6" cy="18.4" rx="3.6" ry="3.3"/><ellipse cx="21.6" cy="18.4" rx="3.6" ry="3.3"/><ellipse cx="8" cy="12.8" rx="6.6" ry="3.4"/><ellipse cx="18.5" cy="12.8" rx="6.6" ry="3.4"/><ellipse cx="13" cy="7.2" rx="6.6" ry="3.4"/></g></svg></button>
+    <button class="ic" id="med" aria-label="Medkit lagao"><svg viewBox="0 0 26 28"><rect x="2" y="8" width="22" height="17" rx="3.5" fill="#fff6ee"/><path d="M9 8V5.5A1.5 1.5 0 0 1 10.5 4h5A1.5 1.5 0 0 1 17 5.5V8" fill="none" stroke="#fff6ee" stroke-width="2.2"/><path d="M11 11.5h4v3h3v4h-3v3h-4v-3H8v-4h3z" fill="#1f8f45"/></svg></button>
   </div>
-  <div id="guns"></div><div class="low-mid"><div id="life" hidden><b id="lifeBar"></b><span id="lifeNum">2000</span></div><div id="ammo"></div></div>
+  <div id="guns"></div><div id="bag" role="img" hidden><svg viewBox="0 0 34 42"><path d="M11 10c0-9 12-9 12 0" fill="none" stroke="#fff6ee" stroke-width="2.6"/><rect x="4" y="9" width="26" height="30" rx="7" fill="rgba(36,20,42,.78)" stroke="#fff6ee" stroke-width="2.4"/><path d="M4 22h26" stroke="#fff6ee" stroke-width="1.6" opacity=".6"/></svg><b></b></div><div class="low-mid"><div id="life" hidden><b id="lifeBar"></b><span id="lifeNum">2000</span></div><div id="ammo"></div></div>
   <div class="side"><button class="ic" id="scope" aria-label="Scope"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M16 2v9M16 21v9M2 16h9M21 16h9"/><circle cx="16" cy="16" r="1.6" fill="#ff4550" stroke="#ff4550"/></svg></button><button class="ic" id="reload" aria-label="Reload"><svg viewBox="0 0 32 32"><path d="M26 16a10 10 0 1 1-3.2-7.3M23.5 3v6.5H17"/></svg></button></div>
   <button class="ic" id="fire" aria-label="Fire"><svg viewBox="0 0 46 46"><g transform="rotate(45 23 23)"><path d="M17 18c0-7 3-12 6-15 3 3 6 8 6 15z"/><path d="M17 20.5h12V37H17zM15.5 39h15v4h-15z"/></g></svg></button>
 </div>
@@ -182,8 +190,11 @@ dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:16px 0 0;font
 <script src="net.js"></script>
 <script src="mark.js"></script>
 <script src="walls.js"></script>
+<script src="walk.js"></script>
+<script src="loot.js"></script>
 <script src="guns.js"></script>
 <script src="nades.js"></script>
+<script src="gear.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

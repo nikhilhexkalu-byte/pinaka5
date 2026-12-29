@@ -25,6 +25,7 @@ const Sense = (() => {
     if (e.alpha == null || !hist.length) return; const a = quat(e.alpha, e.beta, e.gamma), b = hist[hist.length - 1].q;
     const ax = [[0, 0, -1], [0, 1, 0]].map(v => turn(b, v)), i = hypot(ax[0][0], ax[0][1]) > hypot(ax[1][0], ax[1][1]) ? 0 : 1; learn(wrap(az(turn(a, [[0, 0, -1], [0, 1, 0]][i])) - az(ax[i])));
   }
+  const feel = e => { const a = e.accelerationIncludingGravity; if (a && a.x != null) Walk.shake(hypot(a.x, a.y, a.z), performance.now()); }; // steps, see walk.js
   return {
     get on() { return on; }, get synced() { return sync != null; }, get landmark() { return lm; }, get compass() { return mag; },
     // Call it straight from a tap: iPhone only shows its question there.
@@ -32,7 +33,7 @@ const Sense = (() => {
       if (on) return true; const D = window.DeviceOrientationEvent; if (!D) return false;
       const ask = D.requestPermission ? D : window.DeviceMotionEvent?.requestPermission ? window.DeviceMotionEvent : null;
       try { await ask?.requestPermission(); } catch {} // whatever the answer, real readings below decide
-      addEventListener('deviceorientation', rel, true); addEventListener('deviceorientationabsolute', abs, true);
+      try { await window.DeviceMotionEvent?.requestPermission?.(); } catch {} addEventListener('devicemotion', feel, true); addEventListener('deviceorientation', rel, true); addEventListener('deviceorientationabsolute', abs, true);
       for (let i = 0; i < 12 && !on; i++) await new Promise(r => setTimeout(r, 100)); return on;
     },
     axes(t) { const q = on ? at(t) : null; return q && frameOf(q); },
