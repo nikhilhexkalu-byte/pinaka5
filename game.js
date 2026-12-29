@@ -43,7 +43,7 @@ function useSet(o) {
 const keep = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 try { useSet(JSON.parse(keep.get('rang-strike') || '{}')); } catch {}
 const saveSet = () => keep.set('rang-strike', JSON.stringify(set));
-const TIPS = { practice: 'Keep the crosshair on one person: only that person becomes the soldier, and he shoots back. Walk up to guns, ammo, medkits and bags and pick them up by hand.', color: 'On one phone: every player wears a T-shirt of a different color. A shot only counts on the matching color.', room: 'Blue team against Red team. Every player opens this game on their own phone and picks a team inside the room.' };
+const TIPS = { practice: 'Keep the crosshair on one person: only that person becomes the soldier, and he shoots back. Walk up to guns, ammo, medkits and bags and pick them up by hand. Some lie on your real table, chair or bed: go close to see them.', color: 'On one phone: every player wears a T-shirt of a different color. A shot only counts on the matching color.', room: 'Blue team against Red team. Every player opens this game on their own phone and picks a team inside the room.' };
 function drawSet() {
   Snd.on = set.sound; $('sound').textContent = set.sound ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', set.sound);
   for (const [b, m] of [['mPractice', 'practice'], ['mColor', 'color'], ['mRoom', 'room']]) $(b).setAttribute('aria-pressed', set.mode === m);
