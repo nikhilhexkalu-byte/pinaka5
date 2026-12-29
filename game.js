@@ -505,15 +505,16 @@ function roomMap(now) {
 /* Radar: me in the middle, my view upwards. Players only while somebody of my team sees them; things on the ground and cover always. A tap makes it big. */
 const rx = $('radar').getContext('2d'), big = $('map').getContext('2d');
 const spotted = (id, now) => Math.min(now - (brain.mine.get(id)?.t ?? -1e9), ...R.list.filter(p => p.tm === R.team).flatMap(p => p.see.filter(q => q.id === id).map(q => q.age))); // ms since a phone of my team saw that player
+let mapR = 11; // metres to the edge of the radar: less in a small place
 function drawRadar(now) {
-  const me = facing(), open = !$('map').hidden, off = !playing || me == null || needS(now) || !field; $('radar').hidden = off || open; if (off) { $('map').hidden = true; return; } plot(open ? big : rx, open ? 360 : 96, open ? 16 : 11, me, now, open);
+  const me = facing(), open = !$('map').hidden, off = !playing || source === 'demo' || me == null || needS(now) || !field; $('radar').hidden = off || open; if (off) { $('map').hidden = true; return; } const small = !room() && field.items.filter(q => q.fit === 2 && q.d < 4).length > 3; mapR += ((small ? 5 : 11) - mapR) * .12; plot(open ? big : rx, open ? 360 : 96, mapR * (open ? 1.45 : 1), me, now, open);
 }
 function plot(g, c, range, me, now, large) { // c: half the size in px, range: metres to the edge
-  const k = (c - 8) / range, sc = c / 96, put = (x, y, edge) => { const dx = x - lean.x, dy = y - lean.y, d = Math.hypot(dx, dy), a = Math.atan2(dx, dy) - me, q = d * k, m = c - 10 * sc; if (q > m && !edge) return null; const r = Math.min(q, m); return [c + Math.sin(a) * r, c - Math.cos(a) * r, a]; };
+  const k = (c - 8) / range, sc = c / 96, put = (x, y, edge, near) => { const dx = x - lean.x, dy = y - lean.y, d = Math.min(near || 99, Math.hypot(dx, dy)), a = Math.atan2(dx, dy) - me, q = d * k, m = c - 10 * sc; if (q > m && !edge) return null; const r = Math.min(q, m); return [c + Math.sin(a) * r, c - Math.cos(a) * r, a]; };
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 2 * c, 2 * c); g.fillStyle = large ? 'rgba(32,18,38,.93)' : 'rgba(36,20,42,.80)'; g.beginPath(); g.arc(c, c, c - 2, 0, 7); g.fill(); g.fillStyle = 'rgba(255,246,238,.13)'; g.beginPath(); g.moveTo(c, c); g.arc(c, c, c - 4, -1.571 - .42, -1.571 + .42); g.fill();
   g.strokeStyle = 'rgba(255,246,238,.24)'; g.lineWidth = 1.5 * sc ** .5; for (let r = 5; r <= range; r += 5) { g.beginPath(); g.arc(c, c, r * k, 0, 7); g.stroke(); } g.beginPath(); g.arc(c, c, c - 3, 0, 7); g.stroke();
-  if (gear?.ready) for (const q of field.cover) { if (q.dead) continue; const s = put(q.x + (q.ox || 0), q.y + (q.oy || 0)); if (!s) continue; const [w, , d] = Loot.SIZE[q.kind]; g.save(); g.translate(s[0], s[1]); g.rotate(-q.r - me); g.fillStyle = q.kind === 'barrel' ? '#e2483d' : q.kind === 'sand' ? '#d9b67a' : '#8b8296'; if (q.kind === 'barrel') { g.beginPath(); g.arc(0, 0, Math.max(3.4 * sc, .35 * k), 0, 7); g.fill(); } else g.fillRect(-w * k / 2, -Math.max(d * k, 4 * sc) / 2, w * k, Math.max(d * k, 4 * sc)); g.restore(); }
-  if (limited() && gear?.ready) for (const q of field.items) { const s = put(q.x, q.y, !large && /^(med|ammo)/.test(q.type) && q.d < range * 1.4), im = s && gear.icon(q.type); if (!im) continue; const h = large ? 50 : 25, gun = /^g/.test(q.type), w = gun ? h * 1.75 : h, y = gun ? w / 3 : h; g.globalAlpha = large || !gun ? 1 : .8; g.drawImage(im, s[0] - w / 2, s[1] - y / 2, w, y); g.globalAlpha = 1; } // the same symbols as above the things themselves
+  if (gear?.ready) for (const q of field.cover) { if (q.dead || q.wait) continue; const s = put(q.x + (q.ox || 0), q.y + (q.oy || 0)); if (!s) continue; const [w, , d] = Loot.SIZE[q.kind]; g.save(); g.translate(s[0], s[1]); g.rotate(-q.r - me); g.fillStyle = q.kind === 'barrel' ? '#e2483d' : q.kind === 'sand' ? '#d9b67a' : '#8b8296'; if (q.kind === 'barrel') { g.beginPath(); g.arc(0, 0, Math.max(3.4 * sc, .35 * k), 0, 7); g.fill(); } else g.fillRect(-w * k / 2, -Math.max(d * k, 4 * sc) / 2, w * k, Math.max(d * k, 4 * sc)); g.restore(); }
+  if (limited() && gear?.ready) for (const q of field.items) { const s = put(q.x, q.y, !large && /^(med|ammo)/.test(q.type) && q.d < range * 1.4, q.wait && range * .62), im = s && gear.icon(q.type); if (!im) continue; const h = large ? 50 : 25, gun = /^g/.test(q.type), w = gun ? h * 1.75 : h, y = gun ? w / 3 : h; g.globalAlpha = q.wait ? .45 : large || !gun ? 1 : .8; g.drawImage(im, s[0] - w / 2, s[1] - y / 2, w, y); g.globalAlpha = 1; } // the same symbols as above the things themselves
   if (room()) for (const m of R.table) { // the players
     if (m.me || m.left || !m.hp) continue; const ours = m.tm === R.team, old = ours ? 0 : spotted(m.id, now) - every * 1.6; if (old > 1500) continue; const q = R.pos.get(m.id), p = mate(m.id), at = q && q.s < 5 ? { x: lean.x + q.x, y: lean.y + q.y } : ours && p?.x != null && Sense.synced && p.sync ? { x: p.x, y: p.y } : null; if (!at) continue; const s = put(at.x, at.y, true); g.globalAlpha = clamp((1500 - old) / 600, 0, 1); g.fillStyle = m.css; g.strokeStyle = '#fff'; g.lineWidth = 3 * sc ** .6; g.beginPath(); g.arc(s[0], s[1], 9 * sc ** .75, 0, 7); g.fill(); g.stroke(); g.globalAlpha = 1; }
   else if (only && person && foeOf(person) === only && only.hp > 0) { const q = spotOf(person), s = q && put(q.x, q.y, true); if (s) { g.fillStyle = '#ff4550'; g.strokeStyle = '#fff'; g.lineWidth = 3 * sc ** .6; g.beginPath(); g.arc(s[0], s[1], 8 * sc ** .75, 0, 7); g.fill(); g.stroke(); } }
@@ -535,6 +536,7 @@ function follow2(t, dt) { // my place on the map, without the small jumps
   if (source === 'demo') { lean.x = lean.y = 0; return; } const [e, n] = Walk.at(t), a = turnOf(), c = Math.cos(a), s = Math.sin(a), x = e * c + n * s + lean.fx, y = n * c - e * s + lean.fy, u = Math.hypot(x - lean.x, y - lean.y) > 2 ? 1 : 1 - Math.exp(-dt * 18), ox = lean.x, oy = lean.y; lean.x += (x - lean.x) * u; lean.y += (y - lean.y) * u; moved += (Math.hypot(lean.x - ox, lean.y - oy) / Math.max(dt, .001) - moved) * .08; lean.s = Math.min(4, lean.s + Math.hypot(lean.x - ox, lean.y - oy) * .04);
 }
 function newMap(src) { // a fresh map for a match
+  tight = 0; openAt = performance.now() + 1600; tellAt = performance.now() + 7500;
   if (src !== 'demo' && !(room() && Sense.synced)) { Walk.reset(); lean.fx = lean.fy = 0; lean.s = 1; } if (!room()) lean.x = lean.y = 0; wallN = 0; if (flatOnly) kit.guns = GUNS.map((_, i) => i); let seed = Math.floor(Math.random() * 1e9); if (room()) { seed = R.in * 7919; for (const q of Net.code || '') seed = Math.imul(seed ^ q.charCodeAt(0), 16777619) >>> 0; }
   field = Loot.field(seed, src === 'demo' ? 0 : room() ? 0 : Sense.heading() ?? 0, room()); if (src === 'demo') { field.cover.length = 0; const c = -panX / (543 * clamp(H / 640, .8, 1.5)) * 4.2; field.items.forEach((q, i) => { q.x = c + ((i + 1) >> 1) * .74 * (i % 2 ? 1 : -1); q.y = i % 4 < 2 ? 4.5 : 3.7; }); } // drawn range: in front of the figures, side by side
 }
@@ -566,16 +568,43 @@ function shockCover(x, y, t) { // an explosion next to cover
   for (const c of field?.cover || []) { const m = Math.hypot(c.x - x, c.y - y); if (!c.hard || c.dead || m > 3.4) continue; const d = 950 * (1 - m / 4), at = playing; setTimeout(() => at === playing && hurtCover(c, d, performance.now()), 90 + m * 60); }
 }
 function layWall(t) { // my own sandbags, right in front of me
-  if (!playing || dead || !kit.wall || !field || !gear?.ready || needS(t)) return; const a = facing() ?? 0, d = source === 'demo' ? 3 : 1.9, x = lean.x + Math.sin(a) * d, y = lean.y + Math.cos(a) * d; kit.wall--; field.cover.push({ key: Net.me + ':' + (++wallN), kind: 'sand', x, y, r: -a, up: t, end: t + WALL_MS, hurt: 0, hard: Loot.HARD.sand, dead: 0, d, own: true });
+  if (!playing || dead || !kit.wall || !field || !gear?.ready || needS(t)) return; const a = facing() ?? 0, d = source === 'demo' ? 3 : clamp(Walls.ahead(a - turnOf()) - .4, 1.15, 1.9), x = lean.x + Math.sin(a) * d, y = lean.y + Math.cos(a) * d; kit.wall--; field.cover.push({ key: Net.me + ':' + (++wallN), kind: 'sand', x, y, r: -a, up: t, end: t + WALL_MS, hurt: 0, hard: Loot.HARD.sand, dead: 0, d, own: true });
   if (room()) { R.w = [...R.w, [wallN, Math.round(x * 100), Math.round(y * 100), Math.round(a * 1000), Math.round(t)]].slice(-4); Net.set({ w: R.w }); } Snd.play('rise', .9); buzz([30, 30, 60, 30, 90]); shake = Math.min(20, shake + 6); drawNades();
+}
+/* Alone in a room or a yard: what the map put behind a real wall or a sofa comes in front of it. Every look at the walls (walls.js) sorts what
+   lies in that direction; close to walls, things in directions nobody has looked at yet wait for that look. In a room of several players the map
+   has to be the same for all, so there it stays as it is. */
+let tight = 0, openAt = 0, tellAt = Infinity; // tight: until when this counts as a small place. openAt: at the start everything waits for the first look, but not for long
+const sorted = () => !room() && source === 'cam' && Walls.ready && !!field, inShot = (az, el, F, A) => { const p = Sense.proj([Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el)], F, A), w = cam.videoWidth, h = cam.videoHeight; return !!p && Math.abs(p[0]) < w * .47 && Math.abs(p[1]) < h * .47; };
+function unsorted(t) { // is there something in view that no look has sorted yet?
+  if (!sorted()) return false; const A = Sense.axes(picTime()), F = focal * Math.max(cam.videoWidth, cam.videoHeight); return !!A && [...field.items, ...field.cover].some(q => !q.fit && !q.own && !q.dead && inShot(Math.atan2(q.x - lean.x, q.y - lean.y), -.12, F, A));
+}
+function sortPlaces(A, me, t) {
+  if (!sorted() || !Walls.map || !A) return; const F = focal * Math.max(cam.videoWidth, cam.videoHeight), mid = Sense.az(A.f), near = Math.min(...[-.3, -.15, 0, .15, .3].map(a => Walls.ahead(mid + a))); if (near < 5) tight = t + 45000; openAt = 0;
+  const way = q => { const x = q.x - me.x, y = q.y - me.y; return [Math.atan2(x, y), Math.hypot(x, y)]; }, stands = field.cover.filter(c => !c.dead), free = (x, y, r, q) => field.items.every(o => o === q || !o.fit || Math.hypot(o.x - x, o.y - y) > r) && stands.every(c => c === q || !(c.fit || c.own) || Math.hypot(c.x - x, c.y - y) > Loot.SIZE[c.kind][0] / 2 + (q.kind ? Loot.SIZE[q.kind][0] / 2 + .8 : .3));
+  const late = (q, near, far) => { const first = !q.fit; q.fit ||= 1; if (!(first ? near : far)) { q.off = 0; return false; } q.off = (q.off || 0) + 1; return first || q.off > 1; }; // what was sorted before moves only if two looks agree that it is far behind the wall
+  for (const c of stands) { // cover first: at most three close by, and never so close that nobody can get past
+    if (c.own) continue; const [a, d] = way(c); if (!inShot(a, -.12, F, A)) continue; const [w, , dp] = Loot.SIZE[c.kind], h = Math.atan(w / 2 / d), wall = Math.min(Walls.ahead(a), Walls.ahead(a - h), Walls.ahead(a + h)); if (!late(c, wall < d + dp / 2 + .2, wall < d - .4)) continue;
+    const least = c.kind === 'barrel' ? 1.7 : c.kind === 'barrier' ? 2.1 : 2.5, few = stands.filter(o => o !== c && o.fit && !o.dead && way(o)[1] < 4).length < 3; let spot = null; if (few) for (const o of [0, .22, -.22, .45, -.45]) {
+      const b = a + o; if (spot || !inShot(b, -.12, F, A)) continue; const e = Math.atan(w / 2 / 2.4), m = Math.min(d, Math.min(Walls.ahead(b), Walls.ahead(b - e), Walls.ahead(b + e)) - dp / 2 - .3), x = me.x + Math.sin(b) * m, y = me.y + Math.cos(b) * m; if (m > least && free(x, y, w / 2 + .3, c)) spot = [x, y, b]; }
+    if (spot) { c.x = spot[0]; c.y = spot[1]; c.r = -spot[2] + (Loot.rnd(field.seed, c.i, 77) - .5) * .4; c.up = t; c.moved = true; c.off = 0; c.fit = 2; } else { c.dead = t; c.fold = true; }
+  }
+  for (const q of [...field.items]) {
+    const [a, d] = way(q); if (!inShot(a, -.12, F, A)) continue; const wall = Walls.ahead(a, .07), crowd = !q.fit && t < tight && d < 5 && !free(q.x, q.y, .7, q); if (!late(q, wall < d + .35 || crowd, wall < d - .4)) continue;
+    const far = Math.max(1.3, Math.min(wall - .45, d)), room1 = /^g/.test(q.type) ? 1.1 : .9; let spot = null; for (const k of [1, .82, .66]) for (const o of [0, .16, -.16, .32, -.32]) { const m = far * k, b = a + o; if (spot || m < 1.25 || Walls.ahead(b, .07) < m + .3) continue; const x = me.x + Math.sin(b) * m, y = me.y + Math.cos(b) * m; if (free(x, y, room1, q)) spot = [x, y]; }
+    if (spot) { [q.x, q.y] = spot; q.d = Math.hypot(q.x - lean.x, q.y - lean.y); q.born = t; q.off = 0; q.fit = 2; } else field.away(q, t); // no room for it now: it comes later
+  }
+}
+function waiting(t) { // called in every frame
+  if (!sorted()) { for (const q of [...(field?.items || []), ...(field?.cover || [])]) q.wait = false; return; } const w = t < tight || t < openAt; for (const q of field.items) { const n = w && !q.fit; if (q.wait && !n && q.fit !== 2) q.born = t; q.wait = n; } for (const c of field.cover) { const n = w && !c.fit && !c.own && !c.dead; if (c.wait && !n && c.fit !== 2) c.up = t; c.wait = n; }
 }
 /* Picking up: hold the crosshair on a thing on the ground, the ring fills, and it is in the bag; the closer, the quicker. Who stands on it gets it
    at once. A tap on it works too, and swaps the gun if there is no room for one more. */
 const WHY_NOT = { full: 'Bag mein jagah nahi', have: 'Yeh pehle se hai', slots: 'Jagah nahi: bada bag dhoondo, ya gun par tap karke badlo' };
 function lootTick(t, dt) {
-  if (!field) return; field.tick(lean, t, room() ? null : kit, gun); field.sweep(t); if (!limited() || !gear?.ready) return; for (const q of field.items) q.focus = Math.max(0, (q.focus || 0) - dt * 6);
+  if (!field) return; field.tick(lean, t, room() ? null : kit, gun); field.sweep(t); waiting(t); if (stats.loot) tellAt = Infinity; else if (t > tellAt && limited() && gear?.ready && !needS(t)) { tellAt = Infinity; hint('Loot zameen par hai: us par crosshair rakho', 3600); } if (!limited() || !gear?.ready) return; for (const q of field.items) q.focus = Math.max(0, (q.focus || 0) - dt * 6);
   const blocked = dead || needS(t) || holding || arm || healUntil || (person && !coverAt([W / 2, H / 2], person.d) && onBody([W / 2, H / 2], person)); let best = null, top = 1; const v = eyeView();
-  if (!blocked) for (const q of field.items) { if (q.d > 11) continue; const near = q.d < 1.1, s = onMap(q.x, q.y, .2); if (!near && (!s || coverAt(s, q.d - .5))) continue; const o = near ? .2 * q.d : Math.hypot(s[0] - W / 2, s[1] - H / 2) / Math.max(44, .42 * v.F / s[2]); if (o < top) { top = o; best = { q, s }; } }
+  if (!blocked) for (const q of field.items) { if (q.d > 11 || q.wait) continue; const near = q.d < 1.1, s = onMap(q.x, q.y, .2); if (!near && (!s || coverAt(s, q.d - .5))) continue; const o = (near ? .2 * q.d : Math.hypot(s[0] - W / 2, s[1] - H / 2) / Math.max(44, .42 * v.F / s[2])) * (gather?.q === q ? .62 : 1); if (o < top) { top = o; best = { q, s }; } } // what I am picking up already stays in focus
   if (!best) { if (gather && (gather.p -= dt * 2) <= 0) gather = null; return; } const { q, s } = best; q.focus = Math.min(1, q.focus + dt * 12); if (gather?.q !== q) gather = { q, p: 0, t }; gather.s = s; gather.seen = t;
   const can = gather.can = Loot.take(kit, q.type, gun); if (!can.ok) { gather.p = 0; swapFor = can.why === 'slots' ? q : null; if (t - gather.t > 350) hint(WHY_NOT[can.why], 400); return; }
   gather.p += dt * 1000 / (q.d < 1.3 ? 300 : 380 + 175 * q.d); if (gather.p >= 1) pocket(q, t);
@@ -589,7 +618,7 @@ function swapGun(q, t) { // the big gun in hand goes down, the other one comes u
   const old = gun || kit.guns.find(i => i); if (!old || !/^g/.test(q.type)) return; kit.guns = kit.guns.filter(i => i !== old); kit.spare[old] = 0; const a = facing() ?? 0; field.items.push({ key: -Math.floor(t) - 1, slot: -1, gen: 0, type: 'g' + old, x: q.x, y: q.y, r: q.r, born: t, d: q.d }); if (gun === old) gun = 0; reloadUntil = 0; pocket(q, t); void a;
 }
 function tapLoot(x, y, t) { // was the finger on a thing on the ground?
-  if (!field || !gear?.ready || !limited()) return false; let best = null, top = 1; const F = eyeView().F; for (const q of field.items) { if (q.d > 10) continue; const s = onMap(q.x, q.y, .25); if (!s || coverAt(s, q.d - .5)) continue; const o = Math.hypot(s[0] - x, s[1] - y) / Math.max(40, .5 * F / s[2]); if (o < top) { top = o; best = q; } }
+  if (!field || !gear?.ready || !limited()) return false; let best = null, top = 1; const F = eyeView().F; for (const q of field.items) { if (q.d > 10 || q.wait) continue; const s = onMap(q.x, q.y, .25); if (!s || coverAt(s, q.d - .5)) continue; const o = Math.hypot(s[0] - x, s[1] - y) / Math.max(40, .5 * F / s[2]); if (o < top) { top = o; best = q; } }
   if (!best) return false; const c = Loot.take(kit, best.type, gun); if (c.ok) { if (best.d < 6) pocket(best, t); else hint('Thoda paas jao', 1200); } else if (c.why === 'slots' && best.d < 6) swapGun(best, t); else hint(WHY_NOT[c.why], 1400); return true;
 }
 function heal(t) { // a medkit takes two seconds, and shooting stops it
@@ -778,12 +807,15 @@ function launch(type, t) {
   }
   if (world?.ready) n.start = world.at(eyeView(), W * .55, H * .58, .55); thrown.push(n); if (!ammo[gun]) setTimeout(() => playing && !ammo[gun] && reload(), 480);
 }
-/* The walls around: measured when something is thrown, and again now and then while it flies, burns or smokes. */
+/* The walls around: measured when something is thrown, and again now and then while it flies, burns or smokes; and alone, when things of the map
+   come into view for the first time (sortPlaces). */
 function lookWalls(t, now) {
-  if (!Walls.ready || Walls.busy || source !== 'cam' || !Sense.on || (!now && t - Walls.last < (thrown.some(n => t < n.bang + (n.type === 's' ? FOG_MS : 4500)) ? 650 : 2600) * (every > 200 ? 2 : 1))) return;
-  Walls.look(cam, focal * Math.max(cam.videoWidth, cam.videoHeight), Sense.axes(picTime())).then(() => {
+  if (!Walls.ready || Walls.busy || source !== 'cam' || !Sense.on) return; const slow = every > 200 ? 2 : 1, age = t - Walls.last;
+  if (!now && !(thrown.length && age >= (thrown.some(n => t < n.bang + (n.type === 's' ? FOG_MS : 4500)) ? 650 : 2600) * slow) && !(age > 700 * slow && unsorted(t)) && !(age > 3200 * slow && t < tight && sorted())) return;
+  const A = Sense.axes(picTime()), me = { x: lean.x, y: lean.y };
+  Walls.look(cam, focal * Math.max(cam.videoWidth, cam.videoHeight), A).then(() => {
     if (person && track?.v) Walls.beyond(Sense.az(track.v[5].map((e, i) => e + track.v[6][i])), track.d + .4); for (const n of thrown) if (n.own) Walls.beyond(ownAz(n), n.d + .5); // what I see, and what I threw where I was looking, is not behind a wall
-    for (const n of thrown) if (!n.own) { const a = ownAz(n); n.shut = a != null && Walls.ahead(a, .05) < n.d * .85 - 1; } }); // shut: a wall stands between it and me
+    for (const n of thrown) if (!n.own) { const a = ownAz(n); n.shut = a != null && Walls.ahead(a, .05) < n.d * .85 - 1; } if (playing) sortPlaces(A, me, performance.now()); }); // shut: a wall stands between it and me
 }
 function eyeView() { // the camera of the 3D world: the same picture as the video or the drawn range
   if (source === 'demo') { const z = zoom * (1 + punch), u = clamp(H / 640, .8, 1.5) * z; return { W, H, F: 543 * u, cx: W / 2 + panX * z + sx, cy: H / 2 + (panY - 40) * z + sy, eye: 1.142, A: null }; }
@@ -847,7 +879,7 @@ function manNow(t) { // the person in view: a soldier, or only somebody who cove
 }
 const plain = p => !(gear?.man && !p.fig && source === 'cam' && gear.ready > 1); // no uniform to see: then a frame marks him
 function drawWorld(t) {
-  if (!world) return; const v = eyeView(); let some = false; world.look(v); if (gear?.ready) { if (playing && field) some = gear.show({ x: lean.x, y: lean.y, turn: turnOf(), items: limited() ? field.items : [], cover: field.cover, holes: field.holes || [], man: manNow(t) }, t, v.F); else gear.clear(); }
+  if (!world) return; const v = eyeView(); let some = false; world.look(v); if (gear?.ready) { if (playing && field) some = gear.show({ x: lean.x, y: lean.y, turn: turnOf(), items: limited() ? field.items.filter(q => !q.wait) : [], cover: field.cover.filter(c => !c.wait && !c.fold), holes: field.holes || [], man: manNow(t) }, t, v.F); else gear.clear(); }
   const n = viewing() ? worldNow(t) : null; world.draw(n ? n.list : [], t, v, { ...n, amb: tone, gear: some, walls: n?.walls || null });
 }
 function worldNow(t) { // what the 3D world has to draw in this frame
@@ -1012,7 +1044,7 @@ function frame(t) {
       const q = (t - shotAt - 230) / 900; if (q >= 0 && q < 1) { c = q; for (const [at, name, snd, back] of [[.14, 'dry', .6, 0], [.40, 'rackBack', .9, .5], [.64, 'rackFwd', .9, -.7]]) if (cycleP < at && q >= at) { Snd.play(name, snd); guns?.jolt(0, back, .2); if (name === 'rackBack') { if (!scoped) guns?.eject(2); Snd.play('shell', .2, .8, .4); } } cycleP = q; }
     }
     if (world?.ready && thrown.some(n => n.type === 's' ? t > n.bang + 800 : t > n.bang && t < n.bang + 2500)) { slow.fx += (dt - slow.fx) * .05; if (slow.fx > .036) world.slow(); } else slow.fx = .016;
-    if (thrown.length && source === 'cam') lookWalls(t);
+    if (source === 'cam' && (thrown.length || sorted())) lookWalls(t);
     if (arm && t >= arm.t + 520) { const a = arm; arm = null; if (!dead) launch(a.type, t); }
     if (holding && GUNS[gun].auto) shoot(t);
     const e = Math.exp(-dt * 7); recoil *= e; recoilX *= e; kick *= Math.exp(-dt * 13); shake *= Math.exp(-dt * 13); punch *= Math.exp(-dt * 11); flash = Math.max(0, flash - dt * 15);

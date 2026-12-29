@@ -46,6 +46,7 @@ const Loot = (() => {
     }
     return { items, cover, done, seed,
       gone(key, t) { if (done.has(key)) return null; done.add(key); const i = items.findIndex(q => q.key === key), slot = key % 32, gen = Math.floor(key / 32), o = lost.get(slot); if (!o || o.gen <= gen) lost.set(slot, { gen: gen + 1, t }); return i < 0 ? null : items.splice(i, 1)[0]; },
+      away(q, t) { const i = items.indexOf(q); if (i < 0) return; items.splice(i, 1); lost.set(q.slot, { gen: q.gen + 1, t: t - BACK * .5 }); }, // no room for it here
       // where the player is, and what he lacks (only when he plays alone: then the map helps him)
       tick(p, t, k, hand) {
         me = p; for (const [slot, o] of lost) if (t - o.t > BACK) { lost.delete(slot); again(slot, o.gen, t, shared || !k ? null : wants(k, hand)); }
@@ -56,14 +57,14 @@ const Loot = (() => {
       sweep(t) { for (let j = cover.length - 1; j >= 0; j--) { const q = cover[j]; if (q.end && t > q.end && !q.dead) q.dead = t; if (q.dead && q.i == null && t - q.dead > 2200) cover.splice(j, 1); } }
     };
   }
-  function wants(k, hand) { const l = LATER.map(q => [...q]), add = (n, w) => { const q = l.find(e => e[0] === n); if (q) q[1] = w; else l.push([n, w]); }, low = k.spare[hand] < GUNS[hand].mag; add('ammo', low ? 60 : 32); if (!k.med) add('med', 26); if (k.level < 3) add('bag' + (k.level + 1), 26); for (const g of k.guns) if (g) add('g' + g, 1); return l; }
+  function wants(k, hand) { const l = LATER.map(q => [...q]), add = (n, w) => { const q = l.find(e => e[0] === n); if (q) q[1] = w; else l.push([n, w]); }, low = k.spare[hand] < GUNS[hand].mag; add('ammo', low ? 60 : 32); if (!k.med) add('med', 26); if (!k.wall) add('wall', 14); if (k.level < 3) add('bag' + (k.level + 1), 26); for (const g of k.guns) if (g) add('g' + g, 1); return l; }
 
   /* ---------- lines of fire ---------- */
   /* The first cover on the way from a (x, y, h) along v (x, y, up) within max metres: { c, t, at, n } or null.
      at: the spot in the cover's own metres (across, height, depth), n: the side that was hit */
   function block(cover, a, v, max) {
     let best = null; for (const c of cover) {
-      if (c.dead) continue; const [w, h, d] = SIZE[c.kind], s = Math.sin(c.r), k = Math.cos(c.r), x = a.x - c.x - (c.ox || 0), y = a.y - c.y - (c.oy || 0), o = [x * k + y * s, a.h, x * s - y * k], u = [v.x * k + v.y * s, v.z, v.x * s - v.y * k], lo = [-w / 2, 0, -d / 2], hi = [w / 2, h, d / 2]; let t0 = 0, t1 = best ? best.t : max, side = '';
+      if (c.dead || c.wait) continue; const [w, h, d] = SIZE[c.kind], s = Math.sin(c.r), k = Math.cos(c.r), x = a.x - c.x - (c.ox || 0), y = a.y - c.y - (c.oy || 0), o = [x * k + y * s, a.h, x * s - y * k], u = [v.x * k + v.y * s, v.z, v.x * s - v.y * k], lo = [-w / 2, 0, -d / 2], hi = [w / 2, h, d / 2]; let t0 = 0, t1 = best ? best.t : max, side = '';
       for (let i = 0; i < 3 && t0 < t1; i++) { if (Math.abs(u[i]) < 1e-6) { if (o[i] < lo[i] || o[i] > hi[i]) t0 = 1e9; continue; } let p = (lo[i] - o[i]) / u[i], q = (hi[i] - o[i]) / u[i], n = ['l', 'd', 'b'][i]; if (p > q) { [p, q] = [q, p]; n = ['r', 'u', 'f'][i]; } if (p > t0) { t0 = p; side = n; } t1 = Math.min(t1, q); }
       if (t0 < t1 && side && t0 < max) best = { c, t: t0, at: [0, 1, 2].map(i => o[i] + u[i] * t0), n: side === 'd' ? 'u' : side };
     } return best;

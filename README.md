@@ -44,13 +44,15 @@ Bag mein jagah na ho to zameen wali gun par tap karo: haath wali gun se badal ja
 
 **Soldier:** Practice mein sirf **ek** insaan soldier banta hai: jis par crosshair thodi der ruke, jisko goli lage, ya jis par tap karo. Vardi, helmet aur rifle uske shareer ke saath hilti hai. Woh aap par goli bhi chalata hai; deewar ke peeche raho ya chalte raho to kam lagti hai. Upar wala target button use chhod deta hai. Room mein sirf pehchane hue players soldier dikhte hain, baazu par team ke rang ki patti ke saath.
 
+**Chhoti jagah:** Practice mein camera asli deewar aur saamaan ki doori ka andaza lagata hai. Jo loot ya nakli deewar asli deewar ke peeche padti, woh uske saamne aa jaati hai, aur bahut chhote kamre mein badi nakli deewarein hat jaati hain. Room mein map sab phones par ek jaisa rehna chahiye, isliye wahan aisa nahi hota: khuli jagah chuno.
+
 **Deewar:** goli tabhi lagti hai jab shareer ka woh hissa camera mein sach mein dikh raha ho. Deewar, khambe ya gaadi ke peeche chhupa hissa safe hai, aur poora chhupte hi frame hat jaata hai. (Yeh asli deewar ki baat hai.) Grenade aur smoke deewar se takra kar uske saamne girte hain, aur deewar ke peeche ka dhamaka ya dhuaan dikhta nahi. Deewar ki doori ek chhota model camera ki photo aur phone ke direction sensor se naapta hai; woh andaza hai, isliye kabhi thoda aage-peeche ho sakta hai.
 
 **Full screen:** Android par pehle tap par apne aap ho jaata hai. iPhone par Safari mein Share > Add to Home Screen karo aur game us icon se kholo.
 
 **Symbols:** neeche baayein gun (tap karo to doosri gun; do se zyada hon to list khulti hai) aur bag ka level, uske upar grenade, smoke, deewar aur medkit. Beech mein health aur goliyan (gun mein / bag mein). Daayein scope, reload aur fire. Upar dono teams ka score; har gola ek player hai, khaali gola matlab out.
 
-**Chalna:** phone ka camera zameen ko dekhta hai aur kadam ginta hai, isse pata chalta hai ki aap kitna chale. Asli iPhone ki 5 recordings par 10 m chalne ke baad kareeb 30 se 60 cm ka farq aaya. Bilkul saada, chamakdaar ya andheri zameen aur seedhiyon par yeh kamzor hai. Room mein sab ek hi jagah khade hokar **Disha set karo** dabayein: wahi jagah map ka beech hai.
+**Chalna:** phone ka camera zameen ko dekhta hai aur kadam ginta hai, isse pata chalta hai ki aap kitna chale. Asli iPhone ki recordings par 10 m chalne ke baad sadak par kareeb 35 se 50 cm aur mall mein 30 se 80 cm ka farq aaya. Seedhiyon, bilkul saadi, chamakdaar ya andheri zameen par farq kaafi zyada ho sakta hai. Room mein sab ek hi jagah khade hokar **Disha set karo** dabayein: wahi jagah map ka beech hai.
 
 ## Files
 

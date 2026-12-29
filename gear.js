@@ -51,7 +51,7 @@ function makeGear(world, K, still) {
   }
   function showItems(list, t, F) { // F: focal length of the view in px
     const live = new Set(); for (const q of list) {
-      live.add(q.key); let o = items.get(q.key); if (!o) items.set(q.key, o = makeItem(q)); const age = (t - q.born) / 1000, k = still ? 1 : step(0, .35, age), w = q.focus || 0; o.g.visible = q.d < 26;
+      live.add(q.key); let o = items.get(q.key); if (!o) items.set(q.key, o = makeItem(q)); const age = (t - q.born) / 1000, k = still ? 1 : step(0, .35, age), w = q.focus || 0; o.g.visible = q.d < 26; o.g.position.set(q.x, 0, -q.y);
       if (!o.icon.material.map) { const m = iconOf(q.type); if (m) { o.icon.material.map = m; o.icon.material.needsUpdate = true; o.icon.visible = true; } }
       o.body.scale.setScalar(k * (1 + .06 * w)); const px = (30 + 10 * w) * clamp(1.15 - q.d / 40, .7, 1.1) / F; o.icon.scale.set(px * (o.wide ? 2.3 : 1), px * (o.wide ? .77 : 1), 1); o.icon.position.y = o.top + .10 + (still ? 0 : .03 * Math.sin(t / 420 + q.x)) + px * q.d * .5; o.icon.material.opacity = k * clamp((24 - q.d) / 4, .0, 1);
     }
@@ -71,7 +71,7 @@ function makeGear(world, K, still) {
   }
   function showCover(list, t) {
     const live = new Set(); let rising = false; for (const q of list) {
-      live.add(q.key); let o = covers.get(q.key); if (!o) covers.set(q.key, o = makeCover(q)); const up = q.up == null ? 1 : clamp((t - q.up) / 420, 0, 1), gone = q.dead ? (t - q.dead) / 1000 : -1; o.g.visible = q.d < 45; if (q.moved) { o.g.position.set(q.x + (q.ox || 0), 0, -(q.y + (q.oy || 0))); o.box.position.copy(o.g.position); }
+      live.add(q.key); let o = covers.get(q.key); if (!o) covers.set(q.key, o = makeCover(q)); const up = q.up == null ? 1 : clamp((t - q.up) / 420, 0, 1), gone = q.dead ? (t - q.dead) / 1000 : -1; o.g.visible = q.d < 45; if (q.moved) { o.g.position.set(q.x + (q.ox || 0), 0, -(q.y + (q.oy || 0))); o.box.position.copy(o.g.position); o.g.rotation.y = o.box.rotation.y = q.r; }
       o.box.visible = gone < 0 && o.g.visible; o.shade.material.opacity = gone < 0 ? step(0, 1, up) : 1 - step(0, .7, gone); if (up < 1) rising = true;
       if (o.bags && (up < 1 || gone >= 0 || !o.set)) { o.set = up >= 1 && gone < 0; BAGS.forEach(([x, y, z, a, b], i) => { const e = 1 - (1 - step(0, 1, clamp(up * 1.9 - y * .75, 0, 1))) ** 2; let px = x, py = y - (1 - e) * (1.25 + y * .2), pz = z, turn = a, tilt = b, k = 1; // the wall comes out of the ground row by row; broken, it slumps and is gone
           if (gone >= 0) { const s = gone, vx = (hash(i, 11) - .5) * 1.6, vz = (hash(i, 12) - .5) * 2.4; py = Math.max(0, y + .8 * s * hash(i, 13) - 4.9 * s * s); const f = Math.min(s, .55); px += vx * f; pz += vz * f; turn += vx * f * 2; tilt += (hash(i, 14) - .5) * Math.min(1, s * 3) * 1.2; k = 1 - step(1.1, 2.0, s); }
