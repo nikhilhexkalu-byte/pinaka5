@@ -60,6 +60,8 @@ No room for a gun? Pick it up anyway: it changes places with the one in your han
 
 **Full screen:** on Android it happens with the first tap. On an iPhone use Share > Add to Home Screen in Safari and open the game from there.
 
+**On a slow phone** the game makes itself lighter: first the 3D things get less sharp, then shadows go and it looks for people less often. If that does not help, the sharp picture comes back. An iPhone in Low Power Mode shows 30 pictures a second, whatever the game does.
+
 ## What it cannot do
 
 - The place of the phone comes from the camera picture, the direction sensor and the motion sensor, not from a depth camera. On recordings from real iPhones a thing that was put down 3 m away was usually about 10 cm from its spot when the player had walked up to it, and in one of ten cases more than 25 cm. Very dark places, plain shiny floors and stairs are worse.
@@ -76,6 +78,9 @@ No room for a gun? Pick it up anyway: it changes places with the one in your han
 | `walk.js` | Where the phone is: ground, corners of real things, motion sensor, steps. Also learns the lens and the delay of the camera |
 | `tops.js` | Finds real tables, chairs, beds and steps, and how high they are |
 | `walls.js` | Where the floor ends and how far the walls are (model `assets/walls.bin`, trained for this game) |
+| `eye.js` | Takes small pictures out of the camera video on the graphics chip, without making the game wait |
+| `way.js`, `track.js` | Run `walk.js` and `tops.js` on another core of the phone and tell the game where the player is |
+| `nets.js` | Runs the models for people and walls on another core of the phone (or on the graphics chip if that is not possible) |
 | `loot.js` | Rules of the map: what lies where, what fits into the bag, what stops a bullet |
 | `gear.js` | Draws loot, cover, the hand and the uniform of the soldier (WebGL) |
 | `guns.js` | Guns and hands, from real models in `assets/` |

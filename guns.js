@@ -415,7 +415,7 @@ function makeGuns(canvas, still) {
     throwNade(type, t) { toss = { type, t }; }, dropNade() { toss = null; }, get busy() { return !!toss; },
     boom(k, v) { boomLight.position.set(...v).multiplyScalar(1.2); boomLight.userData.k = Math.max(boomLight.userData.k || 0, k); }, // k: strength, v: direction as seen by the eye
     size(w, h) { W = w; H = h; tall = W < H; r.setPixelRatio(ratio); r.setSize(W, H, false); cam.aspect = W / H; cam.fov = tall ? 60 : 46; cam.updateProjectionMatrix(); },
-    low() { ratio = Math.min(ratio, 1.2); sun.castShadow = false; api.size(W, H); }, // slower phones
+    grade(k) { ratio = Math.min(devicePixelRatio || 1, [2, 1.5, 1.15][k]); sun.castShadow = k < 2; api.size(W, H); }, // 0: full quality, 2: for slow phones
     light(k) { wantExpo = .5 + k * .95; }, // brightness of the real scene, 0 to 1
     muzzle: () => tip,
     shot(i) { const k = KICK[i], s = still ? .3 : 1; shotAge = flashAge = 0; spring.z[1] += k.z * s; spring.rx[1] += k.rx * s; spring.y[1] += k.y * s; spring.ry[1] += rnd(-k.ry, k.ry) * s; spring.rz[1] += rnd(-k.rz, k.rz) * s;

@@ -10,7 +10,7 @@ const Tops = (() => {
   /* A new picture: a: brightness without light and shade (walk.js), F: focal length in its pixels, A: axes, p: place, all as walk.js knows them now */
   function feed(a, w, h, F, A, p, t) {
     if (last && hypot(p[0] - last.p[0], p[1] - last.p[1], p[2] - last.p[2]) > .12 + (t - last.t) * .003) { shots = []; job = null; } last = { p: [...p], t }; // a jump: the old places are worth nothing
-    const s = shots[shots.length - 1], far = s ? hypot(p[0] - s.p[0], p[1] - s.p[1], p[2] - s.p[2]) : 1; if (s && far < .05 && dot(s.A.f, A.f) > .995) return; const n = { a: Float32Array.from(a), w, h, F, A, p: [...p], t };
+    const s = shots[shots.length - 1], far = s ? hypot(p[0] - s.p[0], p[1] - s.p[1], p[2] - s.p[2]) : 1; if (s && far < .05 && dot(s.A.f, A.f) > .995) return; const n = { a: a.slice(), w, h, F, A, p: [...p], t };
     if (!job && s && t - begun > PAUSE) { let best = null, top = .1; for (const o of shots) { const b = hypot(p[0] - o.p[0], p[1] - o.p[1], p[2] - o.p[2]), v = Math.min(b, .45) * (dot(o.A.f, A.f) - .75) * 4 * (t - o.t > 4000 ? .3 : 1); if (b > .1 && v > top) { top = v; best = o; } } if (best) { job = begin(n, best); begun = t; } }
     shots.push(n); if (shots.length > 12) shots.shift();
   }

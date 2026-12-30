@@ -213,7 +213,7 @@ const Walk = (() => {
   /* ---------- the guide: the small model of walls.js says roughly what stands where ---------- */
   let guide = null; function hint(m) { // m: { u: inverse distance x height of the phone, w, h, f, A, p: place of the phone (east, north, height) }
     guide = m; if (!m) return; m.k = 1; const l = []; for (const q of pins) { if (!q.z || q.n < 6 || q.s / q.q > .12) continue; const X = at3(q), v = [X[0] - m.p[0], X[1] - m.p[1], X[2] - m.p[2]], d = hypot(...v), r = d > .3 && ask(v.map(e => e / d)); if (r && r[1] > .15) l.push(d / r[0]); } // one look is wrong by about the same factor everywhere: pins whose distance is known put it right
-    if (l.length > 7) { l.sort((a, b) => a - b); m.k = clamp(l[l.length >> 1], .5, 2); } }
+    if (l.length > 7) { l.sort((a, b) => a - b); m.k = clamp(l[l.length >> 1], .5, 2); } return m.k; }
   function ask(v) { // v: direction in the world. Returns [metres along v, height above the ground there] or null
     const m = guide; if (!m || hypot(pos[0] - m.p[0], pos[1] - m.p[1]) > .8) return null; const c = dot(v, m.A.f); if (c < .2) return null; const x = m.f * dot(v, m.A.r) / c + m.w / 2 - .5, y = -m.f * dot(v, m.A.u) / c + m.h / 2 - .5; if (x < 0 || y < 0 || x > m.w - 1.01 || y > m.h - 1.01) return null;
     const i = x | 0, j = y | 0, a = x - i, b = y - j, k = j * m.w + i, u = (m.u[k] * (1 - a) + m.u[k + 1] * a) * (1 - b) + (m.u[k + m.w] * (1 - a) + m.u[k + m.w + 1] * a) * b, g = -(m.A.f[2] + m.A.r[2] * (x + .5 - m.w / 2) / m.f - m.A.u[2] * (y + .5 - m.h / 2) / m.f), z = m.p[2] / Math.max(.02, u > g * 1.04 ? Math.max(g, u / m.k) : u) / c, l = hypot(...v); return [z * l, m.p[2] + v[2] * z]; } // where it says floor, it is the floor
@@ -282,6 +282,7 @@ const Walk = (() => {
   }
   return { EYE, LONG, feed, shake, push, hint, ask, learned, high, get clear() { return kept[0]; }, // clear: the last picture without light and shade
    
+    turned, get state() { return { at: last, p: [...pos], v: [...vel], err: [...err], off: [...off], trust: moves ? trust : 0, bias, seen: seenAt, info }; }, // everything way.js needs when this runs in a worker
     set shun(v) { shun = v; }, set grown(f) { grown = f; }, // grown(k, place): called when the world around that place became k times as large
     fix(A) { return turned(A, off); }, get bias() { return bias; }, get pins() { return pins; }, get rest() { return rest; }, at3,
     at(t) { const d = clamp((t - last) / 1000, 0, .22); return [pos[0] + vel[0] * d, pos[1] + vel[1] * d, pos[2] + vel[2] * d]; }, get seen() { return seenAt; }, get speed() { return hypot(vel[0], vel[1]); }, get pos() { return pos; }, get info() { return info; }, get key() { return key; }, get base() { return base; },

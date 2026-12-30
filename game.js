@@ -27,7 +27,7 @@ const RELOAD = [
   [[.10, 'magOut', -.12, 0, .4], [.575, 'magIn', .7, 0, -.7], [.79, 'rackBack', 0, .4, 0], [.825, 'rackFwd', 0, -.6, .3]], []];
 const shellsIn = (n, dry) => [...[...Array(n)].map((_, j) => [.03 + (j + .84) * .84 / n, 'shellIn', .35, -.2, -.3]), ...(dry ? [[.93, 'rackBack', 0, .6, 0], [.972, 'rackFwd', 0, -.8, .4]] : [])]; // the shotgun is loaded cartridge by cartridge
 const HP = 2000; // health of every player and every target; the damage of the guns is in GUNS
-const VERSION = 5, MATCH_S = 180, ROOM_S = 300, VS_MS = 3200, HIDE_MS = 6000, GRAB = 256, ART = '?v=1', FUSE = { g: 2300, s: 1500 }, FOG_MS = 12500, FOG_R = 2.4, WALL_MS = 60000, HEAL = 800, HEAL_MS = 2100, OVER = 1.03, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const VERSION = 6, MATCH_S = 180, ROOM_S = 300, VS_MS = 3200, HIDE_MS = 6000, GRAB = 256, ART = '?v=1', FUSE = { g: 2300, s: 1500 }, FOG_MS = 12500, FOG_R = 2.4, WALL_MS = 60000, HEAL = 800, HEAL_MS = 2100, OVER = 1.03, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---------- settings ---------- */
 let set = { mode: 'practice', mine: 'blue', foes: ['red', 'green'], sound: true, name: '', shirt: 'blue' };
@@ -78,9 +78,9 @@ Loot.guns = GUNS; let kit = Loot.kit(), field = null, wallN = 0, gather = null, 
 const cam = $('cam'), demo = $('demo'), dx = demo.getContext('2d'), mid = $('mid'), mx = mid.getContext('2d'), fx = $('fx'), cx = fx.getContext('2d');
 const grab = document.createElement('canvas'); grab.width = grab.height = GRAB;
 const gx = grab.getContext('2d', { willReadFrequently: true });
-let guns = null, icons = [], gear = null, world = null, flatOnly = false;
+let guns = null, icons = [], gear = null, world = null, flatOnly = false, sharp = 2;
 function size() {
-  W = innerWidth; H = innerHeight; const r = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight; const r = Math.min(devicePixelRatio || 1, sharp); // sharp: see Grade
   demo.width = W * r; demo.height = H * r; dx.setTransform(r, 0, 0, r, 0, 0);
   for (const [c, g] of [[mid, mx], [fx, cx]]) { c.width = W * r; c.height = H * r; g.setTransform(r, 0, 0, r, 0, 0); }
   guns?.size(W, H); world?.size(W, H);
@@ -147,36 +147,16 @@ function pinTo(p, at, head) { const o = head ? p.head : p.ms, [a, b] = axes(p), 
 function unpin(p, s) { const o = s.head ? p.head : p.ms, [a, b] = axes(p); return [o[0] + (s.u * a - s.v * b) * p.t, o[1] + (s.u * b + s.v * a) * p.t]; }
 
 /* ---------- camera + pose model + direction sensor ---------- */
-let model = null, shape = null, stream = null, busy = false, cropK = 1, lost = 0, lastBody = -1e9, seen = 0, every = 80; // model: joints, shape: outline of the visible body, every: smoothed ms between detections
+let stream = null, busy = false, cropK = 1, lost = 0, lastBody = -1e9, seen = 0, every = 80; // every: smoothed ms between two looks at people
 let focal = clamp(Number(keep.get('rang-strike-focal')) || .77, .55, 1.25), pans = [], trail = [], focalAt = 0; // focal: lens length as a share of the picture's long side
 const lib = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(Error('lib')); document.head.append(s); });
-async function fetchModel(url, from, to, size) { // from, to: its share of the loading bar in percent
-  const res = await fetch(url); if (!res.ok) throw Error('model'); const rd = res.body.getReader(), parts = []; let got = 0;
-  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; $('loadBar').style.width = Math.min(to, from + got / size * (to - from)) + '%'; }
-  const m = JSON.parse(await new Blob(parts).text()), bin = atob(m.weights), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-  await tf.ready(); return tf.loadGraphModel(tf.io.fromMemory({ modelTopology: m.topology, weightSpecs: m.specs, weightData: buf.buffer }));
-}
-async function loadModel() {
-  if (model) return;
-  $('load').hidden = false; $('loadBar').style.width = '4%';
-  window.regeneratorRuntime ??= null; // lets the library start without eval, which the page's security rules may block
-  if (!window.tf) await lib('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.es2017.min.js');
-  const far = Walls.fetch('assets/', ART); far.catch(() => {}); // only grenades and smoke need it, so nobody has to wait for it for long
-  const m = await fetchModel('model.json', 10, 80, 6.4e6); // MoveNet Lightning (Google, Apache-2.0), tfjs conversion from @vladmandic/human-models (MIT)
-  shape = await fetchModel('outline.json', 80, 96, 1.6e6).catch(e => { console.warn(e); return null; }); // BodyPix (Google, Apache-2.0). Without it the game trusts the joints alone
-  await Promise.race([far.then(Walls.start), new Promise(ok => setTimeout(ok, 5000))]).catch(e => console.warn('walls', e));
-  model = m; await infer(new ImageData(GRAB, GRAB)); $('load').hidden = true;
-}
-async function infer(img, lum = 128) { // the joints, and for a grid over the picture the chance that a person is there
-  const o = tf.tidy(() => {
-    const x = tf.expandDims(tf.browser.fromPixels(img), 0), l = [model.execute(tf.cast(tf.round(tf.image.resizeBilinear(x, [192, 192])), 'int32'))];
-    if (shape) l.push(tf.sigmoid(shape.execute(tf.sub(tf.clipByValue(tf.mul(tf.image.resizeBilinear(x, [257, 257]), clamp(95 / Math.max(8, lum), 1, 4) / 127.5), 0, 2), 1), 'float_segments'))); return l; }); // dark pictures are made brighter for the outline
-  const [joints, out] = await Promise.all(o.map(q => q.data())); o.forEach(q => q.dispose()); return { joints, out };
+let loaded = null; function loadModel() { // the models that see people and walls (nets.js)
+  $('load').hidden = Nets.up; return loaded ||= Nets.load('assets/', ART, GRAB, p => { $('loadBar').style.width = p.toFixed(1) + '%'; }).then(() => { $('load').hidden = true; }, e => { loaded = null; throw e; });
 }
 // When was the picture now on screen taken? Needed to pair it with the right sensor reading.
 let taken = 0; const onPic = (now, m) => { const c = m.captureTime ?? (m.presentationTime ?? now) - 45, t = performance.now(); taken = c > t - 400 && c <= t ? c : t - 60; if (stream) cam.requestVideoFrameCallback(onPic); };
 let late = clamp(Number(keep.get('rang-strike-late')) || 0, -90, 90), timed = 0, tuned = 0; // late: by how many ms this phone tells the time of its pictures wrong. walk.js measures it, and the lens. timed, tuned: how often
-const picTime = () => { const t = performance.now(); return Math.min(t, (taken > t - 400 ? taken : t - 60) + late); }, axesAt = (t = picTime()) => { const A = Sense.axes(t); return A && Walk.fix(A); }; // axesAt: how the phone was turned, with the small correction from the picture
+const stampOf = t => taken > t - 400 ? taken : null, picTime = () => { const t = performance.now(); return Math.min(t, (taken > t - 400 ? taken : t - 60) + late); }, axesAt = (t = picTime()) => { const A = Sense.axes(t); return A && Way.fix(A); }; // axesAt: how the phone was turned, with the small correction from the picture
 // While the phone turns, how far a person slides across the picture, divided by the turn, is the focal length. So every phone measures its own lens.
 function learnFocal(p, A, t, long) {
   if (!A || tuned > 1) return; if (trail.length && t - trail[trail.length - 1].t > 320) trail = []; trail.push({ p, A, t }); while (t - trail[0].t > 240) trail.shift(); const b = trail[0]; if (t - b.t < 90) return;
@@ -202,16 +182,18 @@ function onFeet(d, k, raw, F, A) {
   if (!d || !A) return d; const e = [15, 16].filter(i => k[i][2] > .32 && raw[i][1] < GRAB * .97 && raw[i][1] > raw[11][1]).map(i => Sense.el(Sense.ray(k[i][0], k[i][1], F, A))); if (!e.length) return d; const l = -Math.min(...e); if (l < .055) return d;
   const g = (lean.h - .09) / Math.tan(l), r = g / d; if (r < .6 || r > 1.65) return d; const a = 1 / .13 ** 2, b = 1 / (.035 + .009 * g + (e.length < 2 ? .03 : 0)) ** 2; return Math.exp((Math.log(d) * a + Math.log(g) * b) / (a + b));
 }
+const pace = () => tap || (only && performance.now() - lastBody > 400) ? 60 : (performance.now() - lastBody < 3000 ? 80 : 130) * (1 + Grade.k * .3); // ms between two looks at people: the phone must not run hot
 async function look() {
-  if (busy || !viewing() || source !== 'cam' || cam.readyState < 2) return;
+  if (busy || !Nets.up || !viewing() || source !== 'cam' || cam.readyState < 2 || performance.now() - seen < pace()) return;
   busy = true;
   try {
     const now = performance.now(), vw = cam.videoWidth, vh = cam.videoHeight, t = picTime(), A = axesAt(t), long = Math.max(vw, vh), F = focal * long, crop = aimCrop(now, A, F, Math.min(vw, vh)), s = crop.s; if (crop.down) { const u = A ? Math.hypot(A.u[2], A.r[2]) || 1 : 1; crop.x += A ? -A.r[2] / u * crop.down : 0; crop.y += (A ? A.u[2] / u : 1) * crop.down; } // down: towards the ground, also when the phone is tilted
-    { const x = vw / 2 + crop.x - s / 2, y = vh / 2 + crop.y - s / 2, x0 = Math.max(0, x), y0 = Math.max(0, y), w = Math.min(vw, x + s) - x0, h = Math.min(vh, y + s) - y0, k = GRAB / s; gx.fillStyle = '#000'; gx.fillRect(0, 0, GRAB, GRAB); if (w > 2 && h > 2) gx.drawImage(cam, x0, y0, w, h, (x0 - x) * k, (y0 - y) * k, w * k, h * k); }
-    if (seen) every += (clamp(now - seen, 10, 900) - every) * .2; seen = now;
-    const img = gx.getImageData(0, 0, GRAB, GRAB); let R0 = 0, G0 = 0, B0 = 0, N0 = 1e-6; for (let i = 0; i < img.data.length; i += 388) { const r = img.data[i], g = img.data[i + 1], b = img.data[i + 2]; if (r + g + b < 3) continue; R0 += r; G0 += g; B0 += b; N0++; }
+    const x = vw / 2 + crop.x - s / 2, y = vh / 2 + crop.y - s / 2; let img = null; if (seen) every += (clamp(now - seen, 10, 900) - every) * .2; seen = now;
+    if (Eye.ok) { img = await Eye.ask({ x, y, w: s, h: s, W: GRAB, H: GRAB, stamp: stampOf(now) }).then(a => new ImageData(new Uint8ClampedArray(a.buffer), GRAB, GRAB), () => null); if (!viewing()) return; } // eye.js, else the ordinary way
+    if (!img) { const x0 = Math.max(0, x), y0 = Math.max(0, y), w = Math.min(vw, x + s) - x0, h = Math.min(vh, y + s) - y0, k = GRAB / s; gx.fillStyle = '#000'; gx.fillRect(0, 0, GRAB, GRAB); if (w > 2 && h > 2) gx.drawImage(cam, x0, y0, w, h, (x0 - x) * k, (y0 - y) * k, w * k, h * k); img = gx.getImageData(0, 0, GRAB, GRAB); }
+    const i1 = performance.now(); let R0 = 0, G0 = 0, B0 = 0, N0 = 1e-6; for (let i = 0; i < img.data.length; i += 388) { const r = img.data[i], g = img.data[i + 1], b = img.data[i + 2]; if (r + g + b < 3) continue; R0 += r; G0 += g; B0 += b; N0++; }
     const lum = (R0 * .3 + G0 * .6 + B0 * .1) / N0; guns?.light(clamp(lum / 165, .12, 1)); { const k = clamp(.34 + lum / 230, .36, 1.02), w = lum + 12; tone = [R0, G0, B0].map((v, i) => tone[i] + (k * (1 + (clamp((v / N0 + 12) / w, .6, 1.5) - 1) * .22) - tone[i]) * .15); } // the gun gets the light of the real place
-    const i0 = performance.now(); Speed.add('see', i0 - now); const a = await infer(img, lum); Speed.add('model', performance.now() - i0); const raw = [], k = [], c = []; if (!viewing()) return;
+    const i0 = performance.now(); Speed.add('see', i0 - i1); const a = await Nets.people(img.data, GRAB, lum); Speed.add('model', performance.now() - i0); const raw = [], k = [], c = []; if (!viewing()) return;
     for (let i = 0; i < 17; i++) { const y = a.joints[i * 3], x = a.joints[i * 3 + 1]; c.push(a.joints[i * 3 + 2]); raw.push([x * GRAB, y * GRAB, c[i]]); k.push([(x - .5) * s + crop.x, (y - .5) * s + crop.y, c[i]]); } // k: camera pixels from the middle
     const p = makePerson(raw, now), d = onFeet(Fuse.distance(k, F), k, raw, F, A), see = a.out && Mark.outline(a.out), cov = p && see ? Mark.cover(p, see, GRAB) : null, body = [(k[5][0] + k[6][0]) / 2, (k[5][1] + k[6][1]) / 2];
     if (crop.wide && see) hunt = [...see.bodies().slice(0, 4).map(b => { const p = [(b.x - .5) * s, (b.y - .5) * s]; return { p, v: A && Sense.ray(p[0], p[1], F, A), s: clamp(b.h * s * 1.12, s * .13, s) }; }), { p: [0, 0], s: s * .6 }, { p: [0, 0], s: s * .35 }];
@@ -276,7 +258,7 @@ const lens = () => focal * Math.max(cam.videoWidth, cam.videoHeight) * Math.max(
 async function openCam() {
   const m = navigator.mediaDevices; if (!m?.getUserMedia) throw Object.assign(Error('no camera'), { name: 'NotFoundError' });
   if (!stream) stream = await m.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
-  cam.srcObject = stream; cam.hidden = false; await cam.play(); cam.requestVideoFrameCallback?.(onPic); navigator.wakeLock?.request('screen').catch(() => {});
+  cam.srcObject = stream; cam.hidden = false; await cam.play(); cam.requestVideoFrameCallback?.(onPic); Way.start(); Eye.start(cam); navigator.wakeLock?.request('screen').catch(() => {});
 }
 function closeCam() { stream?.getTracks().forEach(t => t.stop()); stream = null; cam.srcObject = null; cam.hidden = true; track = person = null; }
 
@@ -526,15 +508,15 @@ for (const id of ['radar', 'map']) $(id).onclick = e => { e.stopPropagation(); $
 
 /* ---------- the map: where I am, what lies around me, what stands between us ---------- */
 const turnOf = () => room() ? brain.shared(0, R.frame).az ?? 0 : 0, facing = (t = performance.now()) => { const h = source === 'demo' ? 0 : Sense.heading(t); return h == null ? null : Fuse.wrap(h + turnOf()); }; // turnOf: from this phone's own zero direction to north on the map
-const spy = document.createElement('canvas'), sp2 = spy.getContext('2d', { willReadFrequently: true }); let fedAt = 0, fedPic = 0, grey = null, toil = 0, rest = 56, fine = 1, askAt = 0; // toil: ms one picture takes. rest: ms between two pictures on a slow phone. fine: how much larger than needed it is drawn
+const spy = document.createElement('canvas'), sp2 = spy.getContext('2d', { willReadFrequently: true }); let fedAt = 0, fedPic = 0, fetching = 0, toil = 0, rest = 31, askAt = 0, triedAt = 0; // fetching: a picture is on its way from the graphics chip. toil: ms one picture costs the game itself. rest: ms between two pictures
 function stride(t) { // every new picture of the camera goes to walk.js, small and grey
-  if (source !== 'cam' || cam.readyState < 2 || !Sense.on || t - fedAt < rest || (taken > t - 400 ? taken === fedPic : t - fedAt < 31)) return; const vw = cam.videoWidth, vh = cam.videoHeight, tp = picTime(), A = Sense.axes(tp); if (!A || !vw) return; fedAt = t; fedPic = taken;
-  const k = Walk.LONG / Math.max(vw, vh), w = Math.round(vw * k), h = Math.round(vh * k), z = fine, w2 = w * z, h2 = h * z, F = focal * Math.max(vw, vh) * k; if (spy.width !== w2 || spy.height !== h2) { spy.width = w2; spy.height = h2; } sp2.imageSmoothingQuality = 'medium'; if (grey?.length !== w * h) grey = new Uint8Array(w * h);
-  sp2.drawImage(cam, 0, 0, w2, h2); const d = sp2.getImageData(0, 0, w2, h2).data, r = w2 * 4; // drawn twice as large and averaged: fine patterns must not flicker
-  if (z > 1) for (let y = 0, i = 0; y < h; y++) for (let x = 0, j = y * 2 * r; x < w; x++, i++, j += 8) grey[i] = ((d[j] + d[j + 4] + d[j + r] + d[j + r + 4]) * 77 + (d[j + 1] + d[j + 5] + d[j + r + 1] + d[j + r + 5]) * 150 + (d[j + 2] + d[j + 6] + d[j + r + 2] + d[j + r + 6]) * 29) >> 10; else for (let i = 0, j = 0; i < grey.length; i++, j += 4) grey[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
-  const a = Sense.axes(tp - 12), b = Sense.axes(tp + 12), D = Sense.dot, turn = [D(a.f, A.u) - D(b.f, A.u), D(b.f, A.r) - D(a.f, A.r), D(a.r, A.u) - D(b.r, A.u)].map(v => v / .024); // how fast the phone turns: up and down, sideways, rolling
-  Walk.shun = crowd(F, A, w, h); Walk.feed(grey, w, h, F, A, tp, Math.hypot(...turn), turn); if (sorted() && playing && toil < 13 && /ground|pins/.test(Walk.info.by)) Tops.feed(Walk.clear, w, h, F, Walk.fix(A), Walk.pos, tp); toil += (performance.now() - t - toil) * .06; Speed.add('walk', performance.now() - t); rest = Math.max(56, toil * 5);
-  if (t - askAt > 500) { askAt = t; const l = Walk.learned(); if (l && Math.abs(l[0]) < .4 && Math.abs(l[1]) < .15) { // every phone has its own lens and its own delay
+  if (source !== 'cam' || cam.readyState < 2 || !Sense.on || fetching || !Way.ready(t) || t - fedAt < rest || (taken > t - 400 ? taken === fedPic : t - fedAt < 31)) return; const vw = cam.videoWidth, vh = cam.videoHeight, tp = picTime(), A = Sense.axes(tp); if (!A || !vw) return; fedAt = t; fedPic = taken; if (!Eye.ok && t - triedAt > 4000) { triedAt = t; Eye.start(cam); }
+  const k = Walk.LONG / Math.max(vw, vh), w = Math.round(vw * k / 4) * 4, h = Math.round(vh * k), F = focal * Math.max(vw, vh) * k, a = Sense.axes(tp - 12), b = Sense.axes(tp + 12), D = Sense.dot, spins = [D(a.f, A.u) - D(b.f, A.u), D(b.f, A.r) - D(a.f, A.r), D(a.r, A.u) - D(b.r, A.u)].map(v => v / .024); // spins: how fast the phone turns: up and down, sideways, rolling
+  const o = { w, h, F, A, at: tp, spin: Math.hypot(...spins), spins, shun: crowd(F, A, w, h), tops: sorted() && playing && (!Way.inline || toil < 13) }, x = (vw - w / k) / 2, y = (vh - h / k) / 2, done = () => { const ms = performance.now() - t; toil += (ms - toil) * .06; Speed.add('walk', ms); rest = Way.inline ? Math.max(Eye.ok ? 31 : 56, toil * 5) : Math.max(Grade.k > 1 ? 48 : 31, Way.ms * 1.7, toil * 4); };
+  if (Eye.ok) { const n = fetching = t; Eye.ask({ x, y, w: w / k, h: h / k, W: w, H: h, grey: true, stamp: stampOf(t) }).then(g => { if (fetching === n) { fetching = 0; Speed.add('eye', performance.now() - n); if (viewing()) Way.picture({ g, ...o }); } }, () => { if (fetching === n) fetching = 0; }); done(); }
+  else { // the ordinary way
+    if (spy.width !== w || spy.height !== h) { spy.width = w; spy.height = h; } sp2.imageSmoothingQuality = 'medium'; sp2.drawImage(cam, x, y, w / k, h / k, 0, 0, w, h); const d = sp2.getImageData(0, 0, w, h).data, g = new Uint8Array(w * h); for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8; Way.picture({ g, ...o }); done(); }
+  if (t - askAt > 500) { askAt = t; const l = Way.learned(); if (l && Math.abs(l[0]) < .4 && Math.abs(l[1]) < .15) { // every phone has its own lens and its own delay
     late = clamp(late + l[1] * 1000 * Math.max(.3, .9 / ++timed), -90, 90); if (l[0]) focal = clamp(focal * (1 + clamp(l[0] * Math.max(.2, .9 / ++tuned), -.06, .06)), .55, 1.25); keep.set('rang-strike-late', late.toFixed(1)); keep.set('rang-strike-focal', focal.toFixed(4)); } }
 }
 function crowd(F, A, w, h) { // where somebody stands in the small picture: he moves, so he says nothing about my way
@@ -542,16 +524,16 @@ function crowd(F, A, w, h) { // where somebody stands in the small picture: he m
 }
 const ease = { x: 0, y: 0, h: 0, at: null }; // whoever was lost for a moment comes back with a jump; it is spread over some pictures
 function follow2(t, dt) { // my place on the map at the moment when the picture on the screen was taken, so that everything sits still in it
-  if (source === 'demo') { lean.x = lean.y = 0; lean.h = 1.4; ease.at = null; return; } const [e, n, h] = Walk.at(picTime()), a = turnOf(), c = Math.cos(a), s = Math.sin(a), x = e * c + n * s, y = n * c - e * s, o = ease.at, k = Math.exp(-dt * 5), ox = lean.x, oy = lean.y;
+  if (source === 'demo') { lean.x = lean.y = 0; lean.h = 1.4; ease.at = null; return; } const [e, n, h] = Way.at(picTime()), a = turnOf(), c = Math.cos(a), s = Math.sin(a), x = e * c + n * s, y = n * c - e * s, o = ease.at, k = Math.exp(-dt * 5), ox = lean.x, oy = lean.y;
   if (o) { const j = Math.hypot(x - o[0], y - o[1]); if (j > .04 + 2.6 * dt && j < 3) { ease.x += o[0] - x; ease.y += o[1] - y; } if (Math.abs(h - o[2]) > .03 + 1.8 * dt) ease.h += o[2] - h; } ease.at = [x, y, h]; ease.x *= k; ease.y *= k; ease.h *= k;
   lean.x = x + ease.x + lean.fx; lean.y = y + ease.y + lean.fy; lean.h = clamp(h + ease.h, .25, 2.4); const m = Math.hypot(lean.x - ox, lean.y - oy); moved += (m / Math.max(dt, .001) - moved) * .08; lean.s = Math.min(4, lean.s + Math.min(m, .2) * .03);
 }
-Walk.grown = k => { // walk.js found out that everything is k times as far away as it thought: my things move along, so that in the picture they stay where they are
-  if (room()) return; const x = Walk.pos[0] + lean.fx, y = Walk.pos[1] + lean.fy, far = q => { q.x = x + (q.x - x) * k; q.y = y + (q.y - y) * k; }; for (const q of field?.items || []) { far(q); if (q.shelf) q.z *= k; } Tops.move(p => { p[0] = Walk.pos[0] + (p[0] - Walk.pos[0]) * k; p[1] = Walk.pos[1] + (p[1] - Walk.pos[1]) * k; p[2] *= k; }); for (const c of field?.cover || []) { far(c); c.moved = true; } for (const n of thrown) if (n.at) n.at = [x + (n.at[0] - x) * k, y + (n.at[1] - y) * k];
+Way.grown = k => { // walk.js found out that everything is k times as far away as it thought: my things move along, so that in the picture they stay where they are
+  if (room()) return; const x = Way.pos[0] + lean.fx, y = Way.pos[1] + lean.fy, far = q => { q.x = x + (q.x - x) * k; q.y = y + (q.y - y) * k; }; for (const q of field?.items || []) { far(q); if (q.shelf) q.z *= k; } for (const c of field?.cover || []) { far(c); c.moved = true; } for (const n of thrown) if (n.at) n.at = [x + (n.at[0] - x) * k, y + (n.at[1] - y) * k];
 };
 function newMap(src) { // a fresh map for a match
-  Tops.reset(); tight = 0; openAt = performance.now() + 1600; tellAt = performance.now() + 7500; if (src !== 'demo' && Sense.on && keep.get('rang-strike-late') == null) setTimeout(() => playing && hint('Look around slowly', 3800), 1200); // the first time on this phone: turning teaches walk.js its lens
-  if (src !== 'demo' && !(room() && Sense.synced)) { Walk.reset(); lean.fx = lean.fy = 0; lean.s = 1; ease.at = null; ease.x = ease.y = ease.h = 0; } if (!room()) lean.x = lean.y = 0; wallN = 0; if (flatOnly) kit.guns = GUNS.map((_, i) => i); let seed = Math.floor(Math.random() * 1e9); if (room()) { seed = R.in * 7919; for (const q of Net.code || '') seed = Math.imul(seed ^ q.charCodeAt(0), 16777619) >>> 0; }
+  Way.clear(); tight = 0; openAt = performance.now() + 1600; tellAt = performance.now() + 7500; if (src !== 'demo' && Sense.on && keep.get('rang-strike-late') == null) setTimeout(() => playing && hint('Look around slowly', 3800), 1200); // the first time on this phone: turning teaches walk.js its lens
+  if (src !== 'demo' && !(room() && Sense.synced)) { Way.reset(); lean.fx = lean.fy = 0; lean.s = 1; ease.at = null; ease.x = ease.y = ease.h = 0; } if (!room()) lean.x = lean.y = 0; wallN = 0; if (flatOnly) kit.guns = GUNS.map((_, i) => i); let seed = Math.floor(Math.random() * 1e9); if (room()) { seed = R.in * 7919; for (const q of Net.code || '') seed = Math.imul(seed ^ q.charCodeAt(0), 16777619) >>> 0; }
   field = Loot.field(seed, src === 'demo' ? 0 : room() ? 0 : Sense.heading() ?? 0, room()); if (src === 'demo') { field.cover.length = 0; const c = -panX / (543 * clamp(H / 640, .8, 1.5)) * 4.2; field.items.forEach((q, i) => { q.x = c + ((i + 1) >> 1) * .74 * (i % 2 ? 1 : -1); q.y = i % 4 < 2 ? 4.5 : 3.7; }); } // drawn range: in front of the figures, side by side
 }
 const mapDir = (e, n) => { const a = turnOf(), c = Math.cos(a), s = Math.sin(a); return [e * c + n * s, n * c - e * s]; };
@@ -614,7 +596,7 @@ function sortPlaces(A, me, t) {
 const NEED = { frag: .2, smoke: .2, med: .32, ammo: .32, g0: .3, bag1: .42, bag2: .46, bag3: .5, g4: .55, wall: .6, g3: .85, g1: .9, g5: .95, g2: 1.1 }; // how wide the top must be
 let furnishAt = 0; function furnish(t, dt) {
   const on = field.items.filter(q => q.shelf); for (const q of on) if (gather?.q !== q && Math.abs(q.shelf.h - q.z) < .09) q.z += (q.shelf.h - q.z) * (1 - Math.exp(-dt * 3)); if (t < furnishAt || on.length > 2 || !sorted()) return; furnishAt = t + 300;
-  for (const s of Tops.list) {
+  for (const s of Way.tops) {
     const x = s.x + lean.fx, y = s.y + lean.fy, d = Math.hypot(x - lean.x, y - lean.y), far = q => Math.hypot(q.x - x, q.y - y); if (t - s.t > 1600 || d < .45 || d > 2.7 || !Tops.good(s) || t < (s.free || 0) || on.some(q => far(q) < .8) || field.cover.some(c => !c.dead && !c.wait && far(c) < Loot.SIZE[c.kind][0] / 2 + .3)) continue; const A = axesAt(), F = focal * Math.max(cam.videoWidth, cam.videoHeight); if (!A) return;
     const fits = q => q.on == null && !q.shelf && gather?.q !== q && (NEED[q.type] || 1) < s.wide, under = field.items.filter(q => q.on == null && !q.shelf && gather?.q !== q && far(q) < .3 + s.wide / 2); // what the map had put on the floor where the table stands
     const l = under.some(fits) ? under.filter(fits) : field.items.filter(q => fits(q) && (q.wait || q.d > 8 || !inShot(Math.atan2(q.x - lean.x, q.y - lean.y), Math.atan2(-lean.h, q.d), F, A))).sort((a, b) => b.d - a.d); if (!l.length) continue;
@@ -629,7 +611,7 @@ function waiting(t) { // called in every frame
 const ARM = 1.85, WHY_NOT = { full: 'No room in the bag', have: 'You already have this', slots: 'No room: find a bigger bag' };
 let handy = null, lowGun = 0, keptAt = 0; // handy: the thing my hand could take now: { q, s: its spot on the screen, can }. lowGun: the gun is held lower while something lies in front of me
 const armTo = q => Math.hypot(q.d, eyeView().eye - (q.z || 0) - .15), inReach = q => source === 'demo' ? q.d < 7 : armTo(q) < ARM + blindReach();
-const blindReach = () => clamp((performance.now() - Walk.seen - 2500) / 1500, 0, 1) * 1.6; // dark or plain ground: the place on the map is only a guess, so the arm is longer
+const blindReach = () => clamp((performance.now() - Way.seen - 2500) / 1500, 0, 1) * 1.6; // dark or plain ground: the place on the map is only a guess, so the arm is longer
 function lootTick(t) {
   handy = null; if (!field) return; field.tick(lean, t, room() ? null : kit, gun); field.sweep(t); waiting(t); furnish(t, Math.min(.1, (t - keptAt) / 1000)); keptAt = t; if (stats.loot) tellAt = Infinity; else if (t > tellAt && limited() && gear?.ready && !needS(t)) { tellAt = Infinity; hint('Loot lies around you: walk up to it', 3600); } if (!limited() || !gear?.ready) return;
   for (const q of field.items) q.focus = 0; if (gather) { if (dead || (!gather.got && !field.items.includes(gather.q))) gather = null; else { grabbing(t); return; } } if (dead || needS(t) || arm || healUntil || scoped) return;
@@ -848,9 +830,9 @@ function launch(type, t) {
    come into view for the first time (sortPlaces); and while he walks, because walk.js wants to know roughly how far away everything is. */
 function lookWalls(t, now) {
   if (!Walls.ready || Walls.busy || source !== 'cam' || !Sense.on) return; const slow = every > 200 ? 2 : 1, age = t - Walls.last;
-  if (!now && !(thrown.length && age >= (thrown.some(n => t < n.bang + (n.type === 's' ? FOG_MS : 4500)) ? 650 : 2600) * slow) && !(age > 700 * slow && unsorted(t)) && !(age > 3200 * slow && t < tight && sorted()) && !(age > (Walk.info.known < 20 && Walk.info.by !== 'ground' && Walk.speed > .2 ? 2500 : 9000) * slow)) return;
+  if (!now && !(thrown.length && age >= (thrown.some(n => t < n.bang + (n.type === 's' ? FOG_MS : 4500)) ? 650 : 2600) * slow) && !(age > 700 * slow && unsorted(t)) && !(age > 3200 * slow && t < tight && sorted()) && !(age > (Way.info.known < 20 && Way.info.by !== 'ground' && Way.speed > .2 ? 2500 : 9000) * slow)) return;
   const A = axesAt(), me = { x: lean.x, y: lean.y }, w0 = performance.now(); setTimeout(() => Speed.add('wallsync', performance.now() - w0), 0);
-  Walls.look(cam, focal * Math.max(cam.videoWidth, cam.videoHeight), A, Walk.at(picTime())).then(m => { Speed.add('walls', performance.now() - w0); Walk.hint(m);
+  Walls.look(cam, focal * Math.max(cam.videoWidth, cam.videoHeight), A, Way.at(picTime()), stampOf(t)).then(async m => { Speed.add('walls', performance.now() - w0); await Way.hint(m);
     if (person && track?.v) Walls.beyond(Sense.az(track.v[5].map((e, i) => e + track.v[6][i])), track.d + .4); for (const n of thrown) if (n.own) Walls.beyond(ownAz(n), n.d + .5); // what I see, and what I threw where I was looking, is not behind a wall
     for (const n of thrown) if (!n.own) { const a = ownAz(n); n.shut = a != null && Walls.ahead(a, .05) < n.d * .85 - 1; } if (playing) sortPlaces(A, me, performance.now()); }); // shut: a wall stands between it and me
 }
@@ -909,7 +891,7 @@ function drawThrown(t) {
   }
   mx.globalAlpha = 1; thrown = thrown.filter(n => { const live = t < n.bang + (n.type === 's' ? FOG_MS : 22000); if (!live) world?.drop(n); return live; });
 }
-const probe = { p: { set() {} }, hit: 0 }; let sheetOf = null; const sheetNow = () => sheetOf?.t === Walls.map.t && sheetOf.k === Walls.map.k ? sheetOf : sheetOf = Walls.sheet(), sheetHere = () => { const s = sheetNow(), p = Walls.map.p, q = Walk.at(picTime()); s.at = [p[0] - q[0], q[1] - p[1]]; return s; }; // it stays where it was measured while I walk on
+const probe = { p: { set() {} }, hit: 0 }; let sheetOf = null; const sheetNow = () => sheetOf?.t === Walls.map.t && sheetOf.k === Walls.map.k ? sheetOf : sheetOf = Walls.sheet(), sheetHere = () => { const s = sheetNow(), p = Walls.map.p, q = Way.at(picTime()); s.at = [p[0] - q[0], q[1] - p[1]]; return s; }; // it stays where it was measured while I walk on
 function manNow(t) { // the person in view: a soldier, or only somebody who covers what is behind him
   const p = person, o = track; if (!p || p.fig || !o || !gear?.man) return null; const f = foeOf(p), pal = room() ? mate(p.who) : null, on = f ? f.hp > 0 && (set.mode !== 'practice' || f === only) : !!pal;
   return { p, v: eyeView(), soldier: on, see: o.see && { a: o.see.a, F: o.F, x: o.crop.x + (o.slip?.[0] || 0), y: o.crop.y + (o.slip?.[1] || 0), s: o.crop.s, A: o.A }, id: o.self, at: o.at, team: room() && p.who ? TEAM[teamOf(p.who)]?.css : null, fire: t - enemy.fire < 62 && f === only ? 1 : 0, hit: f?.hitT ? .5 * Math.exp((f.hitT - t) / 90) : 0 };
@@ -1071,15 +1053,27 @@ const Speed = (() => {
   return {
     add(k, ms) { const q = P[k] ||= [0, 0, 0]; q[0]++; q[1] += ms; q[2] = Math.max(q[2], ms); }, run(k, f) { const t = now(), v = f(); this.add(k, now() - t); return v; },
     frame(t, dt, on) {
-      if (!on || dt > 1000) { P = {}; D = []; by = {}; from = t; return; } D.push(dt); const w = Walk.info.by || 'none'; by[w] = (by[w] || 0) + 1; if (t - from < 12000 || sent > 40) return; const s = (t - from) / 1000, l = [...D].sort((a, b) => a - b), ua = navigator.userAgent;
-      const o = { v: VERSION, sys: (ua.match(/OS (\d+_\d+)/) || ua.match(/Android (\d+)/) || ['', '?'])[1], app: /CriOS|Chrome/.test(ua) ? 'chrome' : /Safari/.test(ua) ? 'safari' : 'other', scr: [W, H, devicePixelRatio], cam: [cam.videoWidth, cam.videoHeight], fps: r1(D.length / s), mid: r1(l[l.length >> 1]), p95: r1(l[Math.floor(l.length * .95)]), max: r1(l[l.length - 1]), bad: r1(100 * l.filter(v => v > 35).length / l.length), parts: Object.fromEntries(Object.entries(P).map(([k, q]) => [k, [r1(q[0] / s), r1(q[1] / q[0]), r1(q[2])]])), walk: Object.fromEntries(Object.entries(by).map(([k, n]) => [k, Math.round(100 * n / D.length)])), late: r1(late), focal: r1(focal * 100), trust: Walk.info.trust ?? 9, toil: r1(toil), every: r1(every), low: slow.low ? 1 : 0 };
+      if (!on || dt > 1000) { P = {}; D = []; by = {}; from = t; return; } D.push(dt); const w = Way.info.by || 'none'; by[w] = (by[w] || 0) + 1; if (t - from < (sent ? 12000 : 6000) || sent > 40) return; const s = (t - from) / 1000, l = [...D].sort((a, b) => a - b), ua = navigator.userAgent;
+      const o = { v: VERSION, sys: (ua.match(/OS (\d+_\d+)/) || ua.match(/Android (\d+)/) || ['', '?'])[1], app: /CriOS|Chrome/.test(ua) ? 'chrome' : /Safari/.test(ua) ? 'safari' : 'other', scr: [W, H, devicePixelRatio], cam: [cam.videoWidth, cam.videoHeight], fps: r1(D.length / s), mid: r1(l[l.length >> 1]), p95: r1(l[Math.floor(l.length * .95)]), max: r1(l[l.length - 1]), bad: r1(100 * l.filter(v => v > 35).length / l.length), parts: Object.fromEntries(Object.entries(P).map(([k, q]) => [k, [r1(q[0] / s), r1(q[1] / q[0]), r1(q[2])]])), walk: Object.fromEntries(Object.entries(by).map(([k, n]) => [k, Math.round(100 * n / D.length)])), grade: Grade.k, late: r1(late), focal: r1(focal * 100), trust: Way.info.trust ?? 9, toil: r1(toil), track: r1(Way.ms), nets: r1(Nets.ms), netw: Nets.beside ? 1 : 0, why: Nets.why, aside: Way.inline ? 0 : 1, chip: Eye.ok ? 1 : 0, every: r1(every) };
       P = {}; D = []; by = {}; from = t; sent++; try { fetch('speed', { method: 'POST', body: JSON.stringify(o), keepalive: true }).catch(() => {}); } catch {} } };
 })();
-let last = performance.now(), slow = { n: 0, t: 0, fx: .016 }, beep = 0, radarAt = 0;
+/* Quality. Every two seconds of play the middle time between two pictures is looked at. If the phone is too slow, everything gets one step lighter: 3D less
+   sharp, then no shadows and fewer looks at people. If that brings nothing, the reason is another one (a phone that saves power shows 30 pictures a second
+   whatever it draws), and the sharp picture comes back. After a while without trouble the better quality gets one more chance. */
+const Grade = (() => {
+  let k = clamp(Number(keep.get('rang-strike-grade')) || 0, 0, 2), D = [], from = 0, rest = 0, was = 0, start = k, calm = 0, shut = false, tried = false; const LATE = 22; // was: the time before the first step down. shut: nothing helps, leave it. tried: the better quality had its chance
+  const use = () => { sharp = [2, 1.5, 1.25][k]; guns?.grade(k); world?.grade(k, W, H); size(); }, to = (n, t) => { k = n; rest = t + 1500; use(); };
+  return {
+    get k() { return k; }, use, tick(t, ms) { // ms: since the last picture
+      if (window.__inline) return; if (ms > 400 || t < rest) { D = []; from = t; return; } D.push(ms); if (t - from < 2000) return; D.sort((a, b) => a - b); const m = D[D.length >> 1]; D = []; from = t; if (shut) return;
+      if (m > LATE) { calm = 0; if (k < 2) { if (!was) { was = m; start = k; } to(k + 1, t); } else if (was && m > was * .88) { shut = true; to(start, t); } return; }
+      if (was) { was = 0; keep.set('rang-strike-grade', k); } if (++calm > 14 && k && !tried) { tried = true; calm = 0; keep.set('rang-strike-grade', k - 1); to(k - 1, t); } } };
+})();
+let last = performance.now(), slow = { fx: .016 }, beep = 0, radarAt = 0;
 function frame(t) {
-  requestAnimationFrame(frame); const dt = clamp((t - last) / 1000, 0, .1); Speed.frame(t, t - last, playing && source === 'cam'); last = t; t = performance.now(); let p = -1, c = -1;
+  requestAnimationFrame(frame); const dt = clamp((t - last) / 1000, 0, .1); Speed.frame(t, t - last, playing && source === 'cam'); if (playing && gear?.ready) Grade.tick(t, t - last); last = t; t = performance.now(); let p = -1, c = -1;
   const near = playing && !scoped ? 1 + .15 * reaching(t) : zoomTo; zoom += (near - zoom) * (1 - Math.exp(-dt * 17)); if (Math.abs(zoom - near) < .004) zoom = near; eye += ((scoped ? 1 : 0) - eye) * (1 - Math.exp(-dt * 15)); // near: I lean in while my hand is out. eye: how far the eye has moved to the sight
-  roomTick(t); if (viewing()) { if (source === 'cam') stride(t); follow2(t, dt); pinned(); } if (viewing() && source === 'cam') { place(t); look(); if (playing && Tops.job) Speed.run('tops', () => Tops.work(2)); }
+  roomTick(t); if (viewing()) { if (source === 'cam') stride(t); follow2(t, dt); pinned(); } if (viewing() && source === 'cam') { place(t); look(); if (playing) Speed.run('tops', () => Way.work(2)); }
   if (playing) {
     left -= dt; const s = Math.max(0, Math.ceil(left)), ck = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if ($('clock').textContent !== ck) $('clock').textContent = ck;
     if (room()) { const n = Math.ceil((R.free - t) / 1000); if (n !== beep) { if (n > 0 && n < 4) Snd.play('beep', .7); else if (n === 0 && beep === 1) Snd.play('go', .9); beep = n; } }
@@ -1100,7 +1094,6 @@ function frame(t) {
     const e = Math.exp(-dt * 7); recoil *= e; recoilX *= e; kick *= Math.exp(-dt * 13); shake *= Math.exp(-dt * 13); punch *= Math.exp(-dt * 11); flash = Math.max(0, flash - dt * 15);
     trackTurn(dt); const amp = still ? 0 : shake; sx = rnd(-amp, amp); sy = rnd(-amp, amp);
     if (quake > .004) { const q = quake * (still ? .2 : 1), a = t / 1000; sx += q * 20 * (Math.sin(a * 61) * .6 + Math.sin(a * 97 + 1) * .4); sy += q * 24 * (Math.sin(a * 71 + 2) * .6 + Math.sin(a * 113) * .4); tilt = q * .030 * Math.sin(a * 43 + .5); quake *= Math.exp(-dt * 3.4); } else tilt = quake = 0; // the ground shakes
-    if (slow.n < 90) { slow.t += dt; if (++slow.n === 90 && slow.t / 90 > .042) { slow.low = true; guns?.low(); world?.slow(); world?.low(); world?.size(W, H); } } // under 24 fps: lighter 3D
     if (left <= 0) { if (room()) { R.st = [R.in, 2]; Net.set({ st: R.st }); finish(); } else stop('Time is up'); }
   } else sx = sy = punch = 0;
   if (viewing() && source === 'cam') cam.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) scale(${(zoom * OVER * (1 + punch) * (1 + quake * .09)).toFixed(4)}) rotate(${tilt.toFixed(4)}rad)`;
@@ -1111,10 +1104,10 @@ function frame(t) {
 size(); requestAnimationFrame(frame);
 Snd.load('assets/', ART, ['boom', 'boomfar', 'pin', 'throw', 'hit0', 'hit1', 'hit2', 'gas']);
 lib('https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js').then(() => Promise.race([document.fonts?.load('600 44px "Saira Condensed"').catch(() => {}), new Promise(ok => setTimeout(ok, 1200))])).then(async () => {
-  const g = makeGuns($('gun'), still), look = () => { icons = g.icons(); g.pics = icons; if (playing) drawGuns(); }; g.size(W, H); icons = g.icons(); g.light(.6); guns = g; if (playing) drawGuns(); await g.load('assets/', ART); look(); slow.n = slow.t = 0;
+  const g = makeGuns($('gun'), still), look = () => { icons = g.icons(); g.pics = icons; if (playing) drawGuns(); }; g.size(W, H); icons = g.icons(); g.light(.6); guns = g; if (playing) drawGuns(); await g.load('assets/', ART); look();
   // the world: first what lies on the ground, because the match needs it, then smoke and fire, then the other guns for the hand
-  try { const w = makeWorld($('world'), g, still); w.size(W, H); world = w; if (slow.low) { w.low(); w.size(W, H); } const e = makeGear(w, g, still); gear = e; await e.load('assets/', ART); } catch (e) { if (!gear?.ready) noWorld(e); else console.warn('world', e); }
-  await Promise.all([world?.load('assets/', ART).catch(e => console.warn('fx', e)), g.more('assets/', ART).then(look).catch(e => console.warn('guns', e))]); if (slow.low) world?.slow();
+  try { const w = makeWorld($('world'), g, still); w.size(W, H); world = w; const e = makeGear(w, g, still); gear = e; await e.load('assets/', ART); } catch (e) { if (!gear?.ready) noWorld(e); else console.warn('world', e); }
+  await Promise.all([world?.load('assets/', ART).catch(e => console.warn('fx', e)), g.more('assets/', ART).then(look).catch(e => console.warn('guns', e))]); if (Grade.k) Grade.use();
 }).catch(e => { console.warn('gun', e); if (!gear?.ready) noWorld(e); });
 
 /* ---------- controls ---------- */
@@ -1142,7 +1135,7 @@ $('go').onclick = () => { const c = $('code').value.trim().toLowerCase(); if (/^
 $('code').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
 $('mark').onclick = () => { $('lobby').hidden = true; $('aim').hidden = false; };
 $('skip').onclick = () => { $('aim').hidden = true; $('lobby').hidden = false; };
-$('set').onclick = () => { $('skip').click(); if (Sense.mark()) { Walk.reset(); lean.fx = lean.fy = 0; lean.s = .5; brain.reframe(); R.frame = null; Net.set({ y: 1, l: Sense.landmark == null ? null : Math.round(Sense.landmark * 1000) }); Snd.play('rackFwd', .7); buzz(30); R.ui = ''; } };
+$('set').onclick = () => { $('skip').click(); if (Sense.mark()) { Way.reset(); lean.fx = lean.fy = 0; lean.s = .5; brain.reframe(); R.frame = null; Net.set({ y: 1, l: Sense.landmark == null ? null : Math.round(Sense.landmark * 1000) }); Snd.play('rackFwd', .7); buzz(30); R.ui = ''; } };
 $('begin').onclick = () => { if (!isHost() || !R.list.length) return; const r = Math.max(R.st[0], ...R.list.map(p => p.st?.[0] || 0)) + 1; R.st = [r, 1]; begin(r); };
 $('leave').onclick = leaveRoom;
 $('teamB').onclick = () => { R.auto = false; setTeam('b'); }; $('teamR').onclick = () => { R.auto = false; setTeam('r'); };

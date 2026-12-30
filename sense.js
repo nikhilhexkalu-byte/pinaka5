@@ -12,7 +12,7 @@ const Sense = (() => {
   const angle = () => (screen.orientation?.angle ?? window.orientation ?? 0) * DEG;
   const frameOf = q => { const a = angle(), c = cos(a), s = sin(a); return { f: turn(q, [0, 0, -1]), r: turn(q, [c, -s, 0]), u: turn(q, [s, c, 0]) }; }; // camera forward, screen right, screen up
   // The sensor slowly loses its zero direction. walk.js sees that in the picture; here it is taken out again, for everybody who asks for a direction
-  const drift = q => { const b = Walk.bias; if (!b) return q; const c = cos(b / 2), s = -sin(b / 2), [w, x, y, z] = q; return [c * w - s * z, c * x - s * y, c * y + s * x, c * z + s * w]; };
+  const drift = q => { const b = Way.bias; if (!b) return q; const c = cos(b / 2), s = -sin(b / 2), [w, x, y, z] = q; return [c * w - s * z, c * x - s * y, c * y + s * x, c * z + s * w]; };
   function at(t) {
     const n = hist.length; if (!n) return null; if (t >= hist[n - 1].t) return hist[n - 1].q; let i = n - 1; while (i > 0 && hist[i - 1].t > t) i--; if (!i) return hist[0].q;
     const a = hist[i - 1], b = hist[i], u = (t - a.t) / (b.t - a.t || 1), sg = a.q[0] * b.q[0] + a.q[1] * b.q[1] + a.q[2] * b.q[2] + a.q[3] * b.q[3] < 0 ? -1 : 1, q = a.q.map((v, j) => v * (1 - u) + b.q[j] * sg * u), l = hypot(...q); return q.map(v => v / l);
@@ -30,8 +30,8 @@ const Sense = (() => {
   /* The motion sensor, for walk.js: steps, and how the phone gains speed (metres per second squared, east, north, up). An iPhone counts everything
      the other way round than other phones; gravity tells which kind it is. */
   let sign = 0; function feel(e) {
-    const g = e.accelerationIncludingGravity, a = e.acceleration, t = performance.now(), n = hist.length; if (!g || g.x == null) return; Walk.shake(hypot(g.x, g.y, g.z), t); if (!n || t - hist[n - 1].t > 100) return;
-    const q = drift(hist[n - 1].q), w = turn(q, [g.x, g.y, g.z]); sign += (Math.sign(w[2]) - sign) * .1; const s = sign < 0 ? -1 : 1, v = a && a.x != null ? turn(q, [a.x, a.y, a.z]).map(c => c * s) : [w[0] * s, w[1] * s, w[2] * s - 9.81]; if (Math.abs(sign) > .5) Walk.push(v, t);
+    const g = e.accelerationIncludingGravity, a = e.acceleration, t = performance.now(), n = hist.length; if (!g || g.x == null) return; Way.shake(hypot(g.x, g.y, g.z), t); if (!n || t - hist[n - 1].t > 100) return;
+    const q = drift(hist[n - 1].q), w = turn(q, [g.x, g.y, g.z]); sign += (Math.sign(w[2]) - sign) * .1; const s = sign < 0 ? -1 : 1, v = a && a.x != null ? turn(q, [a.x, a.y, a.z]).map(c => c * s) : [w[0] * s, w[1] * s, w[2] * s - 9.81]; if (Math.abs(sign) > .5) Way.push(v, t);
   }
   return {
     get on() { return on; }, get synced() { return sync != null; }, get landmark() { return lm; }, get compass() { return mag; },

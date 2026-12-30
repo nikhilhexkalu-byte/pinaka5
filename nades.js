@@ -190,7 +190,7 @@ function makeWorld(canvas, K, still) {
     const n = { type: 'g', t: 0, bang: 0, pos: V(0, 0, -6), start: V(0, 1, -.5), rot: 1 }, m = { ...n, type: 's', pos: V(1, 0, -5) }; const keep = r.getRenderTarget(), q = new T.WebGLRenderTarget(8, 8); try { draw([n, m], 120, { W: 8, H: 8, F: 8, cx: 4, cy: 4, eye: 1.4, A: null }); } catch (e) { console.warn('fx', e); } drop(n); drop(m); r.setRenderTarget(keep); r.clear(); q.dispose();
   }
   return { load, look, draw, drop, flight, path, spread, thick, DOME, LIFE, stage, soft, cam, bare, shade, renderer: r, get ready() { return ready; }, slow() { scale = .34; }, set scale(v) { scale = v; },
-    size(w, h) { r.setPixelRatio(ratio); r.setSize(w, h, false); }, low() { ratio = Math.min(ratio, 1.2); }, // slower phones
+    size(w, h) { r.setPixelRatio(ratio); r.setSize(w, h, false); }, grade(k, w, h) { ratio = Math.min(devicePixelRatio || 1, [1.6, 1.25, 1][k]); if (k > 1) scale = .34; this.size(w, h); }, // 0: full quality, 2: for slow phones
     // where a screen point lies, d metres away from the eye
     at(v, x, y, d) { look(v); return V((x - v.cx) / v.F * d, -(y - v.cy) / v.F * d, -d).applyMatrix4(cam.matrixWorld); } };
 }
