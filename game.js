@@ -27,7 +27,7 @@ const RELOAD = [
   [[.10, 'magOut', -.12, 0, .4], [.575, 'magIn', .7, 0, -.7], [.79, 'rackBack', 0, .4, 0], [.825, 'rackFwd', 0, -.6, .3]], []];
 const shellsIn = (n, dry) => [...[...Array(n)].map((_, j) => [.03 + (j + .84) * .84 / n, 'shellIn', .35, -.2, -.3]), ...(dry ? [[.93, 'rackBack', 0, .6, 0], [.972, 'rackFwd', 0, -.8, .4]] : [])]; // the shotgun is loaded cartridge by cartridge
 const HP = 2000; // health of every player and every target; the damage of the guns is in GUNS
-const MATCH_S = 180, ROOM_S = 300, VS_MS = 3200, HIDE_MS = 6000, GRAB = 256, ART = '?v=1', FUSE = { g: 2300, s: 1500 }, FOG_MS = 12500, FOG_R = 2.4, WALL_MS = 60000, HEAL = 800, HEAL_MS = 2100, OVER = 1.03, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const VERSION = 5, MATCH_S = 180, ROOM_S = 300, VS_MS = 3200, HIDE_MS = 6000, GRAB = 256, ART = '?v=1', FUSE = { g: 2300, s: 1500 }, FOG_MS = 12500, FOG_R = 2.4, WALL_MS = 60000, HEAL = 800, HEAL_MS = 2100, OVER = 1.03, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---------- settings ---------- */
 let set = { mode: 'practice', mine: 'blue', foes: ['red', 'green'], sound: true, name: '', shirt: 'blue' };
@@ -211,7 +211,7 @@ async function look() {
     if (seen) every += (clamp(now - seen, 10, 900) - every) * .2; seen = now;
     const img = gx.getImageData(0, 0, GRAB, GRAB); let R0 = 0, G0 = 0, B0 = 0, N0 = 1e-6; for (let i = 0; i < img.data.length; i += 388) { const r = img.data[i], g = img.data[i + 1], b = img.data[i + 2]; if (r + g + b < 3) continue; R0 += r; G0 += g; B0 += b; N0++; }
     const lum = (R0 * .3 + G0 * .6 + B0 * .1) / N0; guns?.light(clamp(lum / 165, .12, 1)); { const k = clamp(.34 + lum / 230, .36, 1.02), w = lum + 12; tone = [R0, G0, B0].map((v, i) => tone[i] + (k * (1 + (clamp((v / N0 + 12) / w, .6, 1.5) - 1) * .22) - tone[i]) * .15); } // the gun gets the light of the real place
-    const a = await infer(img, lum), raw = [], k = [], c = []; if (!viewing()) return;
+    const i0 = performance.now(); Speed.add('see', i0 - now); const a = await infer(img, lum); Speed.add('model', performance.now() - i0); const raw = [], k = [], c = []; if (!viewing()) return;
     for (let i = 0; i < 17; i++) { const y = a.joints[i * 3], x = a.joints[i * 3 + 1]; c.push(a.joints[i * 3 + 2]); raw.push([x * GRAB, y * GRAB, c[i]]); k.push([(x - .5) * s + crop.x, (y - .5) * s + crop.y, c[i]]); } // k: camera pixels from the middle
     const p = makePerson(raw, now), d = onFeet(Fuse.distance(k, F), k, raw, F, A), see = a.out && Mark.outline(a.out), cov = p && see ? Mark.cover(p, see, GRAB) : null, body = [(k[5][0] + k[6][0]) / 2, (k[5][1] + k[6][1]) / 2];
     if (crop.wide && see) hunt = [...see.bodies().slice(0, 4).map(b => { const p = [(b.x - .5) * s, (b.y - .5) * s]; return { p, v: A && Sense.ray(p[0], p[1], F, A), s: clamp(b.h * s * 1.12, s * .13, s) }; }), { p: [0, 0], s: s * .6 }, { p: [0, 0], s: s * .35 }];
@@ -526,14 +526,14 @@ for (const id of ['radar', 'map']) $(id).onclick = e => { e.stopPropagation(); $
 
 /* ---------- the map: where I am, what lies around me, what stands between us ---------- */
 const turnOf = () => room() ? brain.shared(0, R.frame).az ?? 0 : 0, facing = (t = performance.now()) => { const h = source === 'demo' ? 0 : Sense.heading(t); return h == null ? null : Fuse.wrap(h + turnOf()); }; // turnOf: from this phone's own zero direction to north on the map
-const spy = document.createElement('canvas'), sp2 = spy.getContext('2d', { willReadFrequently: true }); let fedAt = 0, fedPic = 0, grey = null, toil = 0, rest = 0, fine = 2, askAt = 0; // toil: ms one picture takes. rest: ms between two pictures on a slow phone. fine: how much larger than needed it is drawn
+const spy = document.createElement('canvas'), sp2 = spy.getContext('2d', { willReadFrequently: true }); let fedAt = 0, fedPic = 0, grey = null, toil = 0, rest = 56, fine = 1, askAt = 0; // toil: ms one picture takes. rest: ms between two pictures on a slow phone. fine: how much larger than needed it is drawn
 function stride(t) { // every new picture of the camera goes to walk.js, small and grey
   if (source !== 'cam' || cam.readyState < 2 || !Sense.on || t - fedAt < rest || (taken > t - 400 ? taken === fedPic : t - fedAt < 31)) return; const vw = cam.videoWidth, vh = cam.videoHeight, tp = picTime(), A = Sense.axes(tp); if (!A || !vw) return; fedAt = t; fedPic = taken;
-  const k = Walk.LONG / Math.max(vw, vh), w = Math.round(vw * k), h = Math.round(vh * k), z = fine, w2 = w * z, h2 = h * z, F = focal * Math.max(vw, vh) * k; if (spy.width !== w2 || spy.height !== h2) { spy.width = w2; spy.height = h2; } sp2.imageSmoothingQuality = z > 1 ? 'medium' : 'high'; if (grey?.length !== w * h) grey = new Uint8Array(w * h);
+  const k = Walk.LONG / Math.max(vw, vh), w = Math.round(vw * k), h = Math.round(vh * k), z = fine, w2 = w * z, h2 = h * z, F = focal * Math.max(vw, vh) * k; if (spy.width !== w2 || spy.height !== h2) { spy.width = w2; spy.height = h2; } sp2.imageSmoothingQuality = 'medium'; if (grey?.length !== w * h) grey = new Uint8Array(w * h);
   sp2.drawImage(cam, 0, 0, w2, h2); const d = sp2.getImageData(0, 0, w2, h2).data, r = w2 * 4; // drawn twice as large and averaged: fine patterns must not flicker
   if (z > 1) for (let y = 0, i = 0; y < h; y++) for (let x = 0, j = y * 2 * r; x < w; x++, i++, j += 8) grey[i] = ((d[j] + d[j + 4] + d[j + r] + d[j + r + 4]) * 77 + (d[j + 1] + d[j + 5] + d[j + r + 1] + d[j + r + 5]) * 150 + (d[j + 2] + d[j + 6] + d[j + r + 2] + d[j + r + 6]) * 29) >> 10; else for (let i = 0, j = 0; i < grey.length; i++, j += 4) grey[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
   const a = Sense.axes(tp - 12), b = Sense.axes(tp + 12), D = Sense.dot, turn = [D(a.f, A.u) - D(b.f, A.u), D(b.f, A.r) - D(a.f, A.r), D(a.r, A.u) - D(b.r, A.u)].map(v => v / .024); // how fast the phone turns: up and down, sideways, rolling
-  Walk.shun = crowd(F, A, w, h); Walk.feed(grey, w, h, F, A, tp, Math.hypot(...turn), turn); if (sorted() && playing && toil < 13 && /ground|pins/.test(Walk.info.by)) Tops.feed(Walk.clear, w, h, F, Walk.fix(A), Walk.pos, tp); toil += (performance.now() - t - toil) * .06; if (toil > 14 && fine > 1) { fine = 1; toil = 9; } rest = toil > 11 ? toil * 2.6 : 0;
+  Walk.shun = crowd(F, A, w, h); Walk.feed(grey, w, h, F, A, tp, Math.hypot(...turn), turn); if (sorted() && playing && toil < 13 && /ground|pins/.test(Walk.info.by)) Tops.feed(Walk.clear, w, h, F, Walk.fix(A), Walk.pos, tp); toil += (performance.now() - t - toil) * .06; Speed.add('walk', performance.now() - t); rest = Math.max(56, toil * 5);
   if (t - askAt > 500) { askAt = t; const l = Walk.learned(); if (l && Math.abs(l[0]) < .4 && Math.abs(l[1]) < .15) { // every phone has its own lens and its own delay
     late = clamp(late + l[1] * 1000 * Math.max(.3, .9 / ++timed), -90, 90); if (l[0]) focal = clamp(focal * (1 + clamp(l[0] * Math.max(.2, .9 / ++tuned), -.06, .06)), .55, 1.25); keep.set('rang-strike-late', late.toFixed(1)); keep.set('rang-strike-focal', focal.toFixed(4)); } }
 }
@@ -848,9 +848,9 @@ function launch(type, t) {
    come into view for the first time (sortPlaces); and while he walks, because walk.js wants to know roughly how far away everything is. */
 function lookWalls(t, now) {
   if (!Walls.ready || Walls.busy || source !== 'cam' || !Sense.on) return; const slow = every > 200 ? 2 : 1, age = t - Walls.last;
-  if (!now && !(thrown.length && age >= (thrown.some(n => t < n.bang + (n.type === 's' ? FOG_MS : 4500)) ? 650 : 2600) * slow) && !(age > 700 * slow && unsorted(t)) && !(age > 3200 * slow && t < tight && sorted()) && !(age > (Walk.speed > .15 ? 1500 : 4000) * slow)) return;
-  const A = axesAt(), me = { x: lean.x, y: lean.y };
-  Walls.look(cam, focal * Math.max(cam.videoWidth, cam.videoHeight), A, Walk.at(picTime())).then(m => { Walk.hint(m);
+  if (!now && !(thrown.length && age >= (thrown.some(n => t < n.bang + (n.type === 's' ? FOG_MS : 4500)) ? 650 : 2600) * slow) && !(age > 700 * slow && unsorted(t)) && !(age > 3200 * slow && t < tight && sorted()) && !(age > (Walk.info.known < 20 && Walk.info.by !== 'ground' && Walk.speed > .2 ? 2500 : 9000) * slow)) return;
+  const A = axesAt(), me = { x: lean.x, y: lean.y }, w0 = performance.now(); setTimeout(() => Speed.add('wallsync', performance.now() - w0), 0);
+  Walls.look(cam, focal * Math.max(cam.videoWidth, cam.videoHeight), A, Walk.at(picTime())).then(m => { Speed.add('walls', performance.now() - w0); Walk.hint(m);
     if (person && track?.v) Walls.beyond(Sense.az(track.v[5].map((e, i) => e + track.v[6][i])), track.d + .4); for (const n of thrown) if (n.own) Walls.beyond(ownAz(n), n.d + .5); // what I see, and what I threw where I was looking, is not behind a wall
     for (const n of thrown) if (!n.own) { const a = ownAz(n); n.shut = a != null && Walls.ahead(a, .05) < n.d * .85 - 1; } if (playing) sortPlaces(A, me, performance.now()); }); // shut: a wall stands between it and me
 }
@@ -1064,11 +1064,22 @@ function drawFx(t) {
 }
 
 /* ---------- loop ---------- */
+/* How fast is the game on this phone? Every 12 seconds of play with the camera one line of numbers goes to the log of the server (how many pictures a second,
+   how long each part takes, size of the screen, version of the system). No picture, no name, no place. That is how slow phones are found. */
+const Speed = (() => {
+  let P = {}, D = [], from = 0, by = {}, sent = 0; const now = () => performance.now(), r1 = v => Math.round(v * 10) / 10;
+  return {
+    add(k, ms) { const q = P[k] ||= [0, 0, 0]; q[0]++; q[1] += ms; q[2] = Math.max(q[2], ms); }, run(k, f) { const t = now(), v = f(); this.add(k, now() - t); return v; },
+    frame(t, dt, on) {
+      if (!on || dt > 1000) { P = {}; D = []; by = {}; from = t; return; } D.push(dt); const w = Walk.info.by || 'none'; by[w] = (by[w] || 0) + 1; if (t - from < 12000 || sent > 40) return; const s = (t - from) / 1000, l = [...D].sort((a, b) => a - b), ua = navigator.userAgent;
+      const o = { v: VERSION, sys: (ua.match(/OS (\d+_\d+)/) || ua.match(/Android (\d+)/) || ['', '?'])[1], app: /CriOS|Chrome/.test(ua) ? 'chrome' : /Safari/.test(ua) ? 'safari' : 'other', scr: [W, H, devicePixelRatio], cam: [cam.videoWidth, cam.videoHeight], fps: r1(D.length / s), mid: r1(l[l.length >> 1]), p95: r1(l[Math.floor(l.length * .95)]), max: r1(l[l.length - 1]), bad: r1(100 * l.filter(v => v > 35).length / l.length), parts: Object.fromEntries(Object.entries(P).map(([k, q]) => [k, [r1(q[0] / s), r1(q[1] / q[0]), r1(q[2])]])), walk: Object.fromEntries(Object.entries(by).map(([k, n]) => [k, Math.round(100 * n / D.length)])), late: r1(late), focal: r1(focal * 100), trust: Walk.info.trust ?? 9, toil: r1(toil), every: r1(every), low: slow.low ? 1 : 0 };
+      P = {}; D = []; by = {}; from = t; sent++; try { fetch('speed', { method: 'POST', body: JSON.stringify(o), keepalive: true }).catch(() => {}); } catch {} } };
+})();
 let last = performance.now(), slow = { n: 0, t: 0, fx: .016 }, beep = 0, radarAt = 0;
 function frame(t) {
-  requestAnimationFrame(frame); const dt = clamp((t - last) / 1000, 0, .1); last = t; t = performance.now(); let p = -1, c = -1;
+  requestAnimationFrame(frame); const dt = clamp((t - last) / 1000, 0, .1); Speed.frame(t, t - last, playing && source === 'cam'); last = t; t = performance.now(); let p = -1, c = -1;
   const near = playing && !scoped ? 1 + .15 * reaching(t) : zoomTo; zoom += (near - zoom) * (1 - Math.exp(-dt * 17)); if (Math.abs(zoom - near) < .004) zoom = near; eye += ((scoped ? 1 : 0) - eye) * (1 - Math.exp(-dt * 15)); // near: I lean in while my hand is out. eye: how far the eye has moved to the sight
-  roomTick(t); if (viewing()) { if (source === 'cam') stride(t); follow2(t, dt); pinned(); } if (viewing() && source === 'cam') { place(t); look(); if (playing) Tops.work(2); }
+  roomTick(t); if (viewing()) { if (source === 'cam') stride(t); follow2(t, dt); pinned(); } if (viewing() && source === 'cam') { place(t); look(); if (playing && Tops.job) Speed.run('tops', () => Tops.work(2)); }
   if (playing) {
     left -= dt; const s = Math.max(0, Math.ceil(left)), ck = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if ($('clock').textContent !== ck) $('clock').textContent = ck;
     if (room()) { const n = Math.ceil((R.free - t) / 1000); if (n !== beep) { if (n > 0 && n < 4) Snd.play('beep', .7); else if (n === 0 && beep === 1) Snd.play('go', .9); beep = n; } }
@@ -1094,8 +1105,8 @@ function frame(t) {
   } else sx = sy = punch = 0;
   if (viewing() && source === 'cam') cam.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) scale(${(zoom * OVER * (1 + punch) * (1 + quake * .09)).toFixed(4)}) rotate(${tilt.toFixed(4)}rad)`;
   if (!demo.hidden) drawDemo(t);
-  lowGun += ((handy && !gather && !holding && source === 'cam' ? 1 : 0) - lowGun) * (1 - Math.exp(-dt * 7)); drawWorld(t); const g = GUNS[gun]; guns?.draw({ t, dt, gun: playing ? gun : 1, scoped, reload: p, empty, cycle: c, shells: loading, grab: reaching(t), low: lowGun, show: playing ? !dead && !healUntil && !(g.glass && eye > .86) : W >= 800 && !$('start').hidden });
-  { const on = playing && !!handy && !gather; if ($('take').hidden === on) $('take').hidden = !on; } drawMid(t, dt); drawFx(t); if (playing && t - radarAt > 66) { radarAt = t; drawRadar(t); }
+  lowGun += ((handy && !gather && !holding && source === 'cam' ? 1 : 0) - lowGun) * (1 - Math.exp(-dt * 7)); Speed.run('world', () => drawWorld(t)); const g = GUNS[gun], g0 = performance.now(); guns?.draw({ t, dt, gun: playing ? gun : 1, scoped, reload: p, empty, cycle: c, shells: loading, grab: reaching(t), low: lowGun, show: playing ? !dead && !healUntil && !(g.glass && eye > .86) : W >= 800 && !$('start').hidden });
+  { const on = playing && !!handy && !gather; if ($('take').hidden === on) $('take').hidden = !on; } const g1 = performance.now(); Speed.add('gun', g1 - g0); drawMid(t, dt); drawFx(t); if (playing && t - radarAt > 66) { radarAt = t; drawRadar(t); } Speed.add('hud', performance.now() - g1); Speed.add('all', performance.now() - t);
 }
 size(); requestAnimationFrame(frame);
 Snd.load('assets/', ART, ['boom', 'boomfar', 'pin', 'throw', 'hit0', 'hit1', 'hit2', 'gas']);

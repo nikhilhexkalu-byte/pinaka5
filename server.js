@@ -13,8 +13,12 @@ const FILES = new Map(['index.html', 'game.js', 'guns.js', 'nades.js', 'sound.js
 const HEAD = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws: wss:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'Permissions-Policy': 'camera=(self), accelerometer=(self), gyroscope=(self), magnetometer=(self), microphone=(), geolocation=()', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Strict-Transport-Security': 'max-age=31536000' };
+/* The phones tell how fast the game runs: one line of numbers for the log, nothing is kept */
+let lines = 0; setInterval(() => lines = 0, 60000).unref(); const tidy = (v, d = 0) => typeof v === 'number' && isFinite(v) ? v : typeof v === 'string' ? v.replace(/[^\w. -]/g, '').slice(0, 16) : d < 3 && v && typeof v === 'object' ? Array.isArray(v) ? v.slice(0, 4).map(e => tidy(e, d + 1)) : Object.fromEntries(Object.entries(v).slice(0, 24).map(([k, e]) => [k.replace(/\W/g, '').slice(0, 10), tidy(e, d + 1)])) : null;
+function speed(req, res) { let b = ''; req.on('data', c => { b += c; if (b.length > 3000) req.destroy(); }); req.on('error', () => {}); req.on('end', () => { try { if (lines++ < 30) console.log('speed ' + JSON.stringify(tidy(JSON.parse(b)))); } catch {} res.writeHead(204, { 'Cache-Control': 'no-store' }); res.end(); }); }
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0]; if (url === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
+  if (url === '/speed' && req.method === 'POST') return speed(req, res);
   const f = FILES.get(url === '/' ? '/index.html' : url === '/credits' ? '/CREDITS.md' : url); if (!f || (req.method !== 'GET' && req.method !== 'HEAD')) { res.writeHead(f ? 405 : 404, { 'Content-Type': 'text/plain' }); return res.end('not found'); }
   const h = { ...HEAD, 'Content-Type': f.type, ETag: f.tag, Vary: 'Accept-Encoding', 'Cache-Control': f.keep ? `public, max-age=${f.keep}${f.keep > 1e7 ? ', immutable' : ''}` : 'no-cache' };
   if (req.headers['if-none-match'] === f.tag) { res.writeHead(304, h); return res.end(); }

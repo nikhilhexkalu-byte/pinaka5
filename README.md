@@ -90,4 +90,4 @@ No room for a gun? Pick it up anyway: it changes places with the one in your han
 | `outline.json` | Model for the visible part of a person (BodyPix MobileNet 0.50, Google, Apache-2.0) |
 | `model.json` | Model for the joints of the body (MoveNet Lightning, Google, Apache-2.0; tfjs form from `@vladmandic/human-models`, MIT) |
 
-The video of the camera never leaves the phone. The server only gets name, clothes colors (42 letters, no photo), direction, place on the map, distances and score, and it saves nothing.
+The video of the camera never leaves the phone. The server only gets name, clothes colors (42 letters, no photo), direction, place on the map, distances and score, and it saves nothing. While you play with the camera, the phone also sends one line of numbers every 12 seconds about how fast the game runs (pictures per second, milliseconds per part, screen size, version of the system). That line goes to the log of the server, without a name, and is there to find out why a phone is slow.
