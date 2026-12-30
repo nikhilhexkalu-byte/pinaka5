@@ -26,13 +26,15 @@ const Eye = (() => {
   }
   function stop(why) { // the ordinary way takes over; start() may try again
     if (why && !document.hidden) { console.info('eye', why); failed++; } ok = false; have = null; clearTimeout(timer); gl = null; spare.clear(); goals.clear(); for (const j of jobs.splice(0)) j.no(Error('eye closed')); }
-  /* Is it really the picture, the right way up, and does it come soon? Compared once with the ordinary canvas. A dark or plain picture proves nothing, so it waits for another */
+  /* Is it really the picture, the right way up, and does it come soon? Compared once with the ordinary canvas, as the mean brightness of 12 x 20 fields. A plain or dark picture proves nothing, so it waits for another */
   async function proof(mine, left, wait) {
-    if (mine !== gl) return; const w = 24, h = 40, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), again = (l, k, ms) => setTimeout(() => proof(mine, l, k), ms); c.width = w; c.height = h;
+    if (mine !== gl) return; const again = (l, k, ms) => setTimeout(() => proof(mine, l, k), ms);
     try {
-      if (!video.videoWidth) return void again(left, wait - 1, 300); const p = ask({ W: w, H: h, grey: true }); g.drawImage(video, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data, a = await p, n = w * h; let x = 0, y = 0, xx = 0, yy = 0, xy = 0;
-      for (let i = 0; i < n; i++) { const u = a[i], v = d[i * 4] * .3 + d[i * 4 + 1] * .586 + d[i * 4 + 2] * .114; x += u; y += v; xx += u * u; yy += v * v; xy += u * v; } const vx = xx / n - (x / n) ** 2, vy = yy / n - (y / n) ** 2, r = (xy / n - x * y / n / n) / Math.sqrt(vx * vy + 1e-6);
-      if (vy > 30 && r > .8) ok = mine === gl; else if (vy <= 30 && wait > 0) again(left, wait - 1, 900); else if (left > 0) again(left - 1, wait, 250); else stop('not the same picture ' + r.toFixed(2));
+      if (!video.videoWidth) return void again(left, wait - 1, 300); const tall = video.videoHeight >= video.videoWidth, w = tall ? 180 : 320, h = tall ? 320 : 180, fw = tall ? 15 : 16, fh = 31 - fw, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = w; c.height = h; g.imageSmoothingQuality = 'medium';
+      const p = ask({ W: w, H: h, grey: true }); g.drawImage(video, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data, a = await p, n = w * h / fw / fh, A = new Float32Array(n), B = new Float32Array(n), row = w / fw; let x = 0, y = 0, xx = 0, yy = 0, xy = 0;
+      for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i++) { const f = Math.floor(j / fh) * row + Math.floor(k / fw); A[f] += a[i]; B[f] += d[i * 4] * .3 + d[i * 4 + 1] * .586 + d[i * 4 + 2] * .114; }
+      for (let i = 0; i < n; i++) { const u = A[i] / fw / fh, v = B[i] / fw / fh; x += u; y += v; xx += u * u; yy += v * v; xy += u * v; } const vx = xx / n - (x / n) ** 2, vy = yy / n - (y / n) ** 2, r = (xy / n - x * y / n / n) / Math.sqrt(vx * vy + 1e-6), plain = vy < 4;
+      if (!plain && r > .8) ok = mine === gl; else if (plain && wait > 0) again(left, wait - 1, 700); else if (left > 0) again(left - 1, wait, 250); else stop('not the same picture ' + r.toFixed(2));
     } catch (e) { if (mine === gl) stop(e.message); }
   }
   /* A part of the video (x, y, w, h in its pixels, without them the whole picture), made W x H pixels large. Returns a promise of W * H grey bytes, or of

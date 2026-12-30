@@ -4,7 +4,7 @@
    World axes: east, north, up. "North" is the sensor's own zero; mag and sync turn it into a direction phones can share. */
 const Sense = (() => {
   const DEG = Fuse.DEG, wrap = Fuse.wrap, { sin, cos, atan2, asin, hypot, max, min } = Math;
-  let on = false, hist = [], mag = null, magN = 0, sync = null, lm = null;
+  let on = false, turns = 0, moves = 0, hist = [], mag = null, magN = 0, sync = null, lm = null;
   const quat = (a, b, g) => { const z = a * DEG / 2, x = b * DEG / 2, y = g * DEG / 2, A = cos(x), B = cos(y), C = cos(z), a1 = sin(x), b1 = sin(y), c1 = sin(z);
     return [A * B * C - a1 * b1 * c1, a1 * B * C - A * b1 * c1, A * b1 * C + a1 * B * c1, A * B * c1 + a1 * b1 * C]; }; // W3C Z-X'-Y'' order
   const turn = ([w, x, y, z], [a, b, c]) => { const p = 2 * (y * c - z * b), q = 2 * (z * a - x * c), r = 2 * (x * b - y * a); return [a + w * p + y * r - z * q, b + w * q + z * p - x * r, c + w * r + x * q - y * p]; };
@@ -17,10 +17,12 @@ const Sense = (() => {
     const n = hist.length; if (!n) return null; if (t >= hist[n - 1].t) return hist[n - 1].q; let i = n - 1; while (i > 0 && hist[i - 1].t > t) i--; if (!i) return hist[0].q;
     const a = hist[i - 1], b = hist[i], u = (t - a.t) / (b.t - a.t || 1), sg = a.q[0] * b.q[0] + a.q[1] * b.q[1] + a.q[2] * b.q[2] + a.q[3] * b.q[3] < 0 ? -1 : 1, q = a.q.map((v, j) => v * (1 - u) + b.q[j] * sg * u), l = hypot(...q); return q.map(v => v / l);
   }
+  /* The sensors measure at an even pace, but when the phone is busy their news comes late and in bunches. This gives every value the time when it was really measured */
+  const even = () => { let t = 0, gap = 16.7; const l = []; return now => { if (now - t > 250) { l.length = 0; t = now; } l.push(now); if (l.length > 120) l.shift(); if (l.length > 40) gap += (max(4, min(50, (now - l[0]) / (l.length - 1))) - gap) * .05; const e = t + gap; return t = e > now ? now : e + (now - e) * .04; }; }, when = even(), whenMoved = even();
   const learn = d => { magN++; mag = mag == null ? d : wrap(mag + wrap(d - mag) * max(.02, 1 / magN)); };
   function rel(e) {
     if (e.alpha == null || e.beta == null || e.gamma == null) return;
-    const t = performance.now(), q = quat(e.alpha, e.beta, e.gamma); hist.push({ t, q }); if (hist.length > 90) hist.shift(); on = true;
+    const t = when(performance.now()), q = quat(e.alpha, e.beta, e.gamma); hist.push({ t, q }); if (hist.length > 90) hist.shift(); on = true; turns++;
     if (e.webkitCompassHeading != null && e.webkitCompassAccuracy >= 0 && e.webkitCompassAccuracy < 40) { const top = turn(drift(q), [0, 1, 0]); if (hypot(top[0], top[1]) > .6) learn(wrap(e.webkitCompassHeading * DEG - az(top))); } // iPhone
   }
   function abs(e) { // Android: same phone pose measured against magnetic north
@@ -30,11 +32,12 @@ const Sense = (() => {
   /* The motion sensor, for walk.js: steps, and how the phone gains speed (metres per second squared, east, north, up). An iPhone counts everything
      the other way round than other phones; gravity tells which kind it is. */
   let sign = 0; function feel(e) {
-    const g = e.accelerationIncludingGravity, a = e.acceleration, t = performance.now(), n = hist.length; if (!g || g.x == null) return; Way.shake(hypot(g.x, g.y, g.z), t); if (!n || t - hist[n - 1].t > 100) return;
+    const g = e.accelerationIncludingGravity, a = e.acceleration, t = whenMoved(performance.now()), n = hist.length; if (!g || g.x == null) return; moves++; Way.shake(hypot(g.x, g.y, g.z), t); if (!n || t - hist[n - 1].t > 100) return;
     const q = drift(hist[n - 1].q), w = turn(q, [g.x, g.y, g.z]); sign += (Math.sign(w[2]) - sign) * .1; const s = sign < 0 ? -1 : 1, v = a && a.x != null ? turn(q, [a.x, a.y, a.z]).map(c => c * s) : [w[0] * s, w[1] * s, w[2] * s - 9.81]; if (Math.abs(sign) > .5) Way.push(v, t);
   }
   return {
-    get on() { return on; }, get synced() { return sync != null; }, get landmark() { return lm; }, get compass() { return mag; },
+    // counts: how much both sensors have said so far. synced: he has set the common direction
+    get on() { return on; }, get counts() { return [turns, moves]; }, get synced() { return sync != null; }, get landmark() { return lm; }, get compass() { return mag; },
     // Call it straight from a tap: iPhone only shows its question there.
     async start() {
       if (on) return true; const D = window.DeviceOrientationEvent; if (!D) return false;

@@ -27,7 +27,7 @@ const RELOAD = [
   [[.10, 'magOut', -.12, 0, .4], [.575, 'magIn', .7, 0, -.7], [.79, 'rackBack', 0, .4, 0], [.825, 'rackFwd', 0, -.6, .3]], []];
 const shellsIn = (n, dry) => [...[...Array(n)].map((_, j) => [.03 + (j + .84) * .84 / n, 'shellIn', .35, -.2, -.3]), ...(dry ? [[.93, 'rackBack', 0, .6, 0], [.972, 'rackFwd', 0, -.8, .4]] : [])]; // the shotgun is loaded cartridge by cartridge
 const HP = 2000; // health of every player and every target; the damage of the guns is in GUNS
-const VERSION = 6, MATCH_S = 180, ROOM_S = 300, VS_MS = 3200, HIDE_MS = 6000, GRAB = 256, ART = '?v=1', FUSE = { g: 2300, s: 1500 }, FOG_MS = 12500, FOG_R = 2.4, WALL_MS = 60000, HEAL = 800, HEAL_MS = 2100, OVER = 1.03, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const VERSION = 7, MATCH_S = 180, ROOM_S = 300, VS_MS = 3200, HIDE_MS = 6000, GRAB = 256, ART = '?v=1', FUSE = { g: 2300, s: 1500 }, FOG_MS = 12500, FOG_R = 2.4, WALL_MS = 60000, HEAL = 800, HEAL_MS = 2100, OVER = 1.03, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---------- settings ---------- */
 let set = { mode: 'practice', mine: 'blue', foes: ['red', 'green'], sound: true, name: '', shirt: 'blue' };
@@ -508,12 +508,12 @@ for (const id of ['radar', 'map']) $(id).onclick = e => { e.stopPropagation(); $
 
 /* ---------- the map: where I am, what lies around me, what stands between us ---------- */
 const turnOf = () => room() ? brain.shared(0, R.frame).az ?? 0 : 0, facing = (t = performance.now()) => { const h = source === 'demo' ? 0 : Sense.heading(t); return h == null ? null : Fuse.wrap(h + turnOf()); }; // turnOf: from this phone's own zero direction to north on the map
-const spy = document.createElement('canvas'), sp2 = spy.getContext('2d', { willReadFrequently: true }); let fedAt = 0, fedPic = 0, fetching = 0, toil = 0, rest = 31, askAt = 0, triedAt = 0; // fetching: a picture is on its way from the graphics chip. toil: ms one picture costs the game itself. rest: ms between two pictures
+const spy = document.createElement('canvas'), sp2 = spy.getContext('2d', { willReadFrequently: true }); let fedAt = 0, fedPic = 0, fetching = 0, toil = 0, rest = 31, askAt = 0, triedAt = 0; // fetching: how many pictures are on their way from the graphics chip. toil: ms one picture costs the game itself. rest: ms between two pictures
 function stride(t) { // every new picture of the camera goes to walk.js, small and grey
-  if (source !== 'cam' || cam.readyState < 2 || !Sense.on || fetching || !Way.ready(t) || t - fedAt < rest || (taken > t - 400 ? taken === fedPic : t - fedAt < 31)) return; const vw = cam.videoWidth, vh = cam.videoHeight, tp = picTime(), A = Sense.axes(tp); if (!A || !vw) return; fedAt = t; fedPic = taken; if (!Eye.ok && t - triedAt > 4000) { triedAt = t; Eye.start(cam); }
+  if (source !== 'cam' || cam.readyState < 2 || !Sense.on || fetching > 1 || !Way.ready(t) || t - fedAt < rest || (taken > t - 400 ? taken === fedPic : t - fedAt < 31)) return; const vw = cam.videoWidth, vh = cam.videoHeight, tp = picTime(), A = Sense.axes(tp); if (!A || !vw) return; fedAt = t; fedPic = taken; if (!Eye.ok && t - triedAt > 4000) { triedAt = t; Eye.start(cam); }
   const k = Walk.LONG / Math.max(vw, vh), w = Math.round(vw * k / 4) * 4, h = Math.round(vh * k), F = focal * Math.max(vw, vh) * k, a = Sense.axes(tp - 12), b = Sense.axes(tp + 12), D = Sense.dot, spins = [D(a.f, A.u) - D(b.f, A.u), D(b.f, A.r) - D(a.f, A.r), D(a.r, A.u) - D(b.r, A.u)].map(v => v / .024); // spins: how fast the phone turns: up and down, sideways, rolling
   const o = { w, h, F, A, at: tp, spin: Math.hypot(...spins), spins, shun: crowd(F, A, w, h), tops: sorted() && playing && (!Way.inline || toil < 13) }, x = (vw - w / k) / 2, y = (vh - h / k) / 2, done = () => { const ms = performance.now() - t; toil += (ms - toil) * .06; Speed.add('walk', ms); rest = Way.inline ? Math.max(Eye.ok ? 31 : 56, toil * 5) : Math.max(Grade.k > 1 ? 48 : 31, Way.ms * 1.7, toil * 4); };
-  if (Eye.ok) { const n = fetching = t; Eye.ask({ x, y, w: w / k, h: h / k, W: w, H: h, grey: true, stamp: stampOf(t) }).then(g => { if (fetching === n) { fetching = 0; Speed.add('eye', performance.now() - n); if (viewing()) Way.picture({ g, ...o }); } }, () => { if (fetching === n) fetching = 0; }); done(); }
+  if (Eye.ok) { fetching++; Eye.ask({ x, y, w: w / k, h: h / k, W: w, H: h, grey: true, stamp: stampOf(t) }).then(g => { fetching--; Speed.add('eye', performance.now() - t); if (viewing()) Way.picture({ g, ...o }); }, () => { fetching--; }); done(); }
   else { // the ordinary way
     if (spy.width !== w || spy.height !== h) { spy.width = w; spy.height = h; } sp2.imageSmoothingQuality = 'medium'; sp2.drawImage(cam, x, y, w / k, h / k, 0, 0, w, h); const d = sp2.getImageData(0, 0, w, h).data, g = new Uint8Array(w * h); for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8; Way.picture({ g, ...o }); done(); }
   if (t - askAt > 500) { askAt = t; const l = Way.learned(); if (l && Math.abs(l[0]) < .4 && Math.abs(l[1]) < .15) { // every phone has its own lens and its own delay
@@ -1049,13 +1049,13 @@ function drawFx(t) {
 /* How fast is the game on this phone? Every 12 seconds of play with the camera one line of numbers goes to the log of the server (how many pictures a second,
    how long each part takes, size of the screen, version of the system). No picture, no name, no place. That is how slow phones are found. */
 const Speed = (() => {
-  let P = {}, D = [], from = 0, by = {}, sent = 0; const now = () => performance.now(), r1 = v => Math.round(v * 10) / 10;
+  let P = {}, D = [], from = 0, by = {}, sent = 0, c0 = [0, 0]; const now = () => performance.now(), r1 = v => Math.round(v * 10) / 10;
   return {
     add(k, ms) { const q = P[k] ||= [0, 0, 0]; q[0]++; q[1] += ms; q[2] = Math.max(q[2], ms); }, run(k, f) { const t = now(), v = f(); this.add(k, now() - t); return v; },
     frame(t, dt, on) {
-      if (!on || dt > 1000) { P = {}; D = []; by = {}; from = t; return; } D.push(dt); const w = Way.info.by || 'none'; by[w] = (by[w] || 0) + 1; if (t - from < (sent ? 12000 : 6000) || sent > 40) return; const s = (t - from) / 1000, l = [...D].sort((a, b) => a - b), ua = navigator.userAgent;
-      const o = { v: VERSION, sys: (ua.match(/OS (\d+_\d+)/) || ua.match(/Android (\d+)/) || ['', '?'])[1], app: /CriOS|Chrome/.test(ua) ? 'chrome' : /Safari/.test(ua) ? 'safari' : 'other', scr: [W, H, devicePixelRatio], cam: [cam.videoWidth, cam.videoHeight], fps: r1(D.length / s), mid: r1(l[l.length >> 1]), p95: r1(l[Math.floor(l.length * .95)]), max: r1(l[l.length - 1]), bad: r1(100 * l.filter(v => v > 35).length / l.length), parts: Object.fromEntries(Object.entries(P).map(([k, q]) => [k, [r1(q[0] / s), r1(q[1] / q[0]), r1(q[2])]])), walk: Object.fromEntries(Object.entries(by).map(([k, n]) => [k, Math.round(100 * n / D.length)])), grade: Grade.k, late: r1(late), focal: r1(focal * 100), trust: Way.info.trust ?? 9, toil: r1(toil), track: r1(Way.ms), nets: r1(Nets.ms), netw: Nets.beside ? 1 : 0, why: Nets.why, aside: Way.inline ? 0 : 1, chip: Eye.ok ? 1 : 0, every: r1(every) };
-      P = {}; D = []; by = {}; from = t; sent++; try { fetch('speed', { method: 'POST', body: JSON.stringify(o), keepalive: true }).catch(() => {}); } catch {} } };
+      if (!on || dt > 1000) { P = {}; D = []; by = {}; from = t; c0 = Sense.counts; return; } D.push(dt); const w = Way.info.by || 'none'; by[w] = (by[w] || 0) + 1; if (t - from < (sent ? 12000 : 6000) || sent > 40) return; const s = (t - from) / 1000, l = [...D].sort((a, b) => a - b), ua = navigator.userAgent;
+      const o = { v: VERSION, sys: (ua.match(/OS (\d+_\d+)/) || ua.match(/Android (\d+)/) || ['', '?'])[1], app: /CriOS|Chrome/.test(ua) ? 'chrome' : /Safari/.test(ua) ? 'safari' : 'other', scr: [W, H, devicePixelRatio], cam: [cam.videoWidth, cam.videoHeight], fps: r1(D.length / s), mid: r1(l[l.length >> 1]), p95: r1(l[Math.floor(l.length * .95)]), max: r1(l[l.length - 1]), bad: r1(100 * l.filter(v => v > 35).length / l.length), parts: Object.fromEntries(Object.entries(P).map(([k, q]) => [k, [r1(q[0] / s), r1(q[1] / q[0]), r1(q[2])]])), walk: Object.fromEntries(Object.entries(by).map(([k, n]) => [k, Math.round(100 * n / D.length)])), grade: Grade.k, late: r1(late), focal: r1(focal * 100), trust: Way.info.trust ?? 9, toil: r1(toil), track: r1(Way.ms), nets: r1(Nets.ms), netw: Nets.beside ? 1 : 0, why: Nets.why, aside: Way.inline ? 0 : 1, chip: Eye.ok ? 1 : 0, feel: Sense.counts.map((v, i) => r1((v - c0[i]) / s)), seen: Way.info.known ?? 0, every: r1(every) };
+      P = {}; D = []; by = {}; from = t; c0 = Sense.counts; sent++; try { fetch('speed', { method: 'POST', body: JSON.stringify(o), keepalive: true }).catch(() => {}); } catch {} } };
 })();
 /* Quality. Every two seconds of play the middle time between two pictures is looked at. If the phone is too slow, everything gets one step lighter: 3D less
    sharp, then no shadows and fewer looks at people. If that brings nothing, the reason is another one (a phone that saves power shows 30 pictures a second
@@ -1115,12 +1115,12 @@ const say = t => { $('msg').textContent = t; $('msg').hidden = !t; if (t) $('msg
 const ASK = 'rang-strike-ask', later = { set(v) { try { v ? sessionStorage.setItem(ASK, v) : sessionStorage.removeItem(ASK); } catch {} }, get() { try { return Number(sessionStorage.getItem(ASK) || 0); } catch { return 0; } } };
 if (Date.now() - later.get() < 90000) say('If you allowed the camera, tap the same button again.'); later.set(0); // allowing the camera can reload the page
 // On a Claude page one question can cover camera and direction sensor; elsewhere the browser asks by itself.
-let perm = null, askFirst = false;
+let perm = null, askFirst = false, told = false; // told: about motion access
 (async () => { perm = await window.claude?.use?.('permissions') || null; if (!perm?.request) return; const s = await Promise.all(['camera', 'motion'].map(async n => { try { return await perm.state(n); } catch { return null; } })); askFirst = s.some(v => typeof v === 'string' && !['granted', 'denied', 'unavailable'].includes(v)); })().catch(() => {});
 async function openEyes() { // camera, direction sensor and detector, all from one tap
   try {
     later.set(Date.now()); if (askFirst) { askFirst = false; await perm.request(['camera', 'motion']).catch(() => {}); }
-    const s = Sense.start(); await openCam(); await s; later.set(0); $('start').hidden = $('end').hidden = true; await loadModel(); return true;
+    const s = Sense.start(); await openCam(); await s; if (!Sense.on && IOS && !told) { told = true; later.set(0); closeCam(); say('Your iPhone did not allow motion access, so loot cannot stay in its place. Close Safari completely, open this page again and tap Allow. Or tap the button once more to play without it.'); return false; } later.set(0); $('start').hidden = $('end').hidden = true; await loadModel(); return true;
   } catch (e) {
     console.warn(e); later.set(0); closeCam(); $('load').hidden = true; $('end').hidden = true; $('start').hidden = false;
     say(e.name === 'NotAllowedError' ? window.claude ? 'The camera did not open. Open the page in Chrome or Safari on your phone (the camera does not work inside the Claude app), allow the camera, then tap again.' : 'The camera did not open. Allow the camera for this site in your browser, then tap again.'

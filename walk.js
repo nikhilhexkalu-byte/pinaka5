@@ -9,6 +9,7 @@
 const Walk = (() => {
   const EYE = 1.4, LONG = 320, LEVELS = 3, MAXP = 360, MAXPIN = 130, HALF = 3, SIDE = HALF * 2 + 1, AREA = SIDE * SIDE, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), { sin, cos, hypot, abs, sqrt } = Math;
   let pos = [0, 0, EYE], vel = [0, 0, 0], seenAt = -1e9, keys = [], key = null, good = 0, last = -1, info = { q: 0, n: 0, by: '' }, pins = [], rest = [], id = 0, bias = 0, off = [0, 0, 0], frames = 0; // pins: in view. rest: known places that are out of view. bias: how far the compass has drifted. off: error of the sensor in this picture
+  let home = null, odd = 0; // home: where a picture last knew the place for sure. odd: how often the motion sensor was wrong lately
   let felt = 0, slow = 0, quick = 0, up = false, stepAt = -1e9, row = 0, stepGap = 550, stride = .68, course = 0;
 
   /* ---------- the motion sensor carries the place from one picture to the next, and through a gap when a picture shows nothing ---------- */
@@ -133,7 +134,7 @@ const Walk = (() => {
     return n;
   }
   /* What all pins say together about the place. d: place, e: sensor error, both are corrected. Lam: how sure (6 x 6), including what was expected (pd, sd) */
-  const PX = .8, ripe = q => q.n > 2 && q.s / q.q < .2; // PX: how exactly a pin is found, in pixels. ripe: its distance is known, so it may say how far I have moved
+  const DIR = .1, SITE = .0016, PX = .8, ripe = q => q.n > 2 && q.s / q.q < .2; // PX: how exactly a pin is found, in pixels. ripe: its distance is known, so it may say how far I have moved
   let known = 0; const G6 = new Float64Array(6), E6 = new Float64Array(6), X6 = new Float64Array(6), doubt = [1, 1, 1]; // known: ripe pins in this picture. doubt: how wrong the place found by the pins may be (variance)
   function settle(P, A, d, e, pd, sd, se, turns, Lam, lean) { // lean: the ground tells the scale, so young pins must not guess it
     const { w, h, F } = P.l[0]; let used = 0, old = 0; for (const q of pins) if (q.z && ripe(q)) old++; const strict = old >= 8 || lean; known = old;
@@ -160,9 +161,9 @@ const Walk = (() => {
   function agree(P, A, d, e) { // which share of the pins with a well known distance is where it should be?
     const { w, h, F } = P.l[0], A1 = turned(A, e); let n = 0, ok = 0; for (const q of pins) { if (!q.z || !ripe(q) || q.s / q.q > .12 || !see(A1, at3(q), d)) continue; n++; if (hypot(q.z[0] - (F * cs[0] / cs[2] + w / 2 - .5), q.z[1] - (-F * cs[1] / cs[2] + h / 2 - .5)) < 2.5) ok++; } return n < 14 ? 1 : ok / n; }
   /* After the place is known: what does each pin say about its own distance? */
-  function learn(P, A, p) {
+  function learn(P, A, p, se) {
     const { w, h, F } = P.l[0], { f, r, u } = A;
-    for (const q of pins) { if (!q.z) { if (q.inview) q.lost++; continue; } const X = at3(q); if (!see(A, X, p)) { q.lost++; continue; } const [a, b, c] = cs, rx = q.z[0] - (F * a / c + w / 2 - .5), ry = q.z[1] - (-F * b / c + h / 2 - .5), s = F / c / c, k = -1 / (q.q * q.q), va = dot(q.v, r) * k, vb = dot(q.v, u) * k, vc = dot(q.v, f) * k, jx = s * (va * c - a * vc), jy = -s * (vb * c - b * vc), j2 = jx * jx + jy * jy, S = q.s * q.s, v2 = .8 + .0; // v2: also the doubt about the place itself
+    for (const q of pins) { if (!q.z) { if (q.inview) q.lost++; continue; } const X = at3(q); if (!see(A, X, p)) { q.lost++; continue; } const [a, b, c] = cs, rx = q.z[0] - (F * a / c + w / 2 - .5), ry = q.z[1] - (-F * b / c + h / 2 - .5), s = F / c / c, k = -1 / (q.q * q.q), va = dot(q.v, r) * k, vb = dot(q.v, u) * k, vc = dot(q.v, f) * k, jx = s * (va * c - a * vc), jy = -s * (vb * c - b * vc), j2 = jx * jx + jy * jy, S = q.s * q.s, v2 = .8 + F * F * (DIR * (q.se * q.se + se * se) + (q.pv + PH[0] + SITE) * q.q * q.q); // v2: also the doubt about the direction and about my own place, then and now. While he stands still nothing can be learned, even if the place seems to wander a little
       const along = j2 > 1e-9 ? (rx * jx + ry * jy) / sqrt(j2) : 0, across = sqrt(Math.max(0, rx * rx + ry * ry - along * along)); if (across > 3 || (rx * rx + ry * ry > 9 * (v2 + S * j2) + 4)) { q.lost += 1; q.bad = (q.bad || 0) + 1; if (q.bad > 4) q.lost = 99; continue; } q.lost = 0; q.bad = Math.max(0, (q.bad || 0) - 1);
       const In = j2 / v2, If = 1 / S, qm = j2 > 1e-9 ? (jx * rx + jy * ry) / j2 : 0; q.q += qm * In / (In + If); q.s = 1 / sqrt(Math.max(1 / S0(q), Math.min(In + If, KEEP * In + 1 / S0(q)))); q.n++; if (q.q < 1 / 60) q.q = 1 / 60; if (q.q > 4) q.lost = 99; // the pictures of one pin are not independent of each other: only a wider view adds real knowledge
       if (q.v[2] < -.12 && ripe(q)) { const z = q.a[2] + q.v[2] / q.q; if (abs(z) < .09) { const g = -q.v[2] / q.a[2], sg = .03 * g, I1 = 1 / (q.s * q.s), I2 = 1 / (sg * sg); q.q = (q.q * I1 + g * I2) / (I1 + I2); q.s = 1 / sqrt(I1 + I2); q.floor = true; } else q.floor = false; }
@@ -170,13 +171,13 @@ const Walk = (() => {
       const sc = q.c0 / c; if (q.m > .75 && (sc > 1.3 || sc < .77 || q.m < .84)) { const T = patch(P, q.z[0], q.z[1]); if (T) { q.T = T; q.c0 = c; q.A = A; } } }
     pins = pins.filter(q => { if (q.lost > 90 || (q.lost > 2 && q.inview)) return false; if (!q.inview) { if (q.s / q.q < .12 && q.n > 6) { q.tried = 0; rest.push(q); } return false; } return true; }); if (rest.length > 500) rest.splice(0, rest.length - 500);
   }
-  function plant(P, A, p, want) { // new pins at good corners where there are none yet
+  function plant(P, A, p, want, se) { // new pins at good corners where there are none yet
     const { w, h, F, a } = P.l[0], C = Math.max(10, Math.round(w / 11)), W = Math.ceil(w / C), H = Math.ceil(h / C), full = new Uint8Array(W * H); for (const q of pins) if (q.z) full[((q.z[1] / C) | 0) * W + ((q.z[0] / C) | 0)]++;
     const list = []; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (full[j * W + i]) continue; let top = .9, tx = 0, ty = 0; const x0 = Math.max(9, i * C), x1 = Math.min(w - 10, i * C + C), y0 = Math.max(9, j * C), y1 = Math.min(h - 10, j * C + C);
       for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) { let A0 = 0, B0 = 0, C0 = 0; for (let v = -2; v <= 2; v += 1) { let k = (y + v) * w + x - 2; for (let z = 0; z < 5; z++, k++) { const gx = a[k + 1] - a[k - 1], gy = a[k + w] - a[k - w]; A0 += gx * gx; B0 += gx * gy; C0 += gy * gy; } } const m = (A0 + C0) / 2 - sqrt(((A0 - C0) / 2) ** 2 + B0 * B0); if (m > top) { top = m; tx = x; ty = y; } } if (tx) list.push([top, tx, ty]); }
     list.sort((m, n) => n[0] - m[0]); for (const [, x, y] of list.slice(0, want)) { if (hidden(x, y)) continue; const T = patch(P, x, y); if (!T) continue; const X = (x + .5 - w / 2) / F, Y = (y + .5 - h / 2) / F, v = [0, 1, 2].map(i => A.f[i] + A.r[i] * X - A.u[i] * Y), l = hypot(...v); for (let i = 0; i < 3; i++) v[i] /= l;
       const g = v[2] < -.02 ? -v[2] / p[2] : 0; let q = Math.max(g, .22), s = .16; if (g > .4) { q = g * 1.05; s = g * .28; } else if (g > .22) { q = g * 1.15; s = .14; } const w1 = ask(v); if (w1) { q = Math.max(g, 1 / (w1[0] * 1.08)); s = .32 * q + .01; } // below the horizon nothing can be farther away than the ground
-      pins.push({ id: ++id, a: [...p], v, q, s, s0: s, T, A, c0: 1 / q / l, m: 1, n: 0, lost: 0, z: [x, y], inview: true }); }
+      pins.push({ id: ++id, pv: PH[0], se, a: [...p], v, q, s, s0: s, T, A, c0: 1 / q / l, m: 1, n: 0, lost: 0, z: [x, y], inview: true }); }
   }
   const high = q => q.a[2] + q.v[2] / q.q; // metres above the ground
 
@@ -233,7 +234,7 @@ const Walk = (() => {
 
   let size = 1, grown = null; function resize(k) { // everything around me is k times as far away as I thought
     const move = p => { p[0] = pos[0] + (p[0] - pos[0]) * k; p[1] = pos[1] + (p[1] - pos[1]) * k; p[2] *= k; }; for (const K of keys) { move(K.at); for (let i = 0; i < K.X.length; i++) K.X[i] *= k; } if (key && !keys.includes(key)) { move(key.at); for (let i = 0; i < key.X.length; i++) key.X[i] *= k; }
-    for (const l of [pins, rest]) for (const q of l) { q.a = [...q.a]; move(q.a); q.q /= k; q.s /= k; q.s0 /= k; q.c0 *= k; } if (guide) { guide.p = [...guide.p]; move(guide.p); } if (was) was = null; seenBy = []; pos[2] *= k; base *= k; vel = vel.map(v => v * k); grown?.(k, pos); }
+    for (const l of [pins, rest]) for (const q of l) { q.a = [...q.a]; move(q.a); q.q /= k; q.s /= k; q.s0 /= k; q.c0 *= k; } if (guide) { guide.p = [...guide.p]; move(guide.p); } if (home) { home = [...home]; move(home); } if (was) was = null; seenBy = []; pos[2] *= k; base *= k; vel = vel.map(v => v * k); grown?.(k, pos); }
 
   const L6 = new Float64Array(36), Lp = new Float64Array(36); // Lp: what is expected, before the picture is looked at
   function land(P, A, K, from, e0) { // slide the old picture K of the ground until it fits, from coarse to fine
@@ -250,15 +251,20 @@ const Walk = (() => {
   function feed(g, w, h, F, A, t, spin = 0, turn = null) {
     const P = picture(g, w, h, F, A), dt = last < 0 ? .05 : clamp((t - last) / 1000, .01, .5), look = Math.atan2(A.f[0], A.f[1]); last = t; frames++;
     // what is expected: he goes on as before, and the motion sensor knows what changes
-    const se = .004 + spin * .02, raw = carry(t - dt * 1000, t, false), im = raw && trust && { v: raw.v.map((v, i) => v * trust - err[i] * dt), p: raw.p.map((v, i) => v * trust - err[i] * dt * dt / 2) }, guess = pos.map((v, i) => v + vel[i] * dt + (im ? im.p[i] : 0)), old0 = [...pos]; if (im) vel = vel.map((v, i) => v + im.v[i]); moves = !!im;
-    grow(PH, dt, im ? .006 : .05); grow(PV, dt, im ? .006 : .02); const near = Math.min(.5, .003 + 1.6 * sqrt(PH[0])), sd = [near, near, Math.min(.25, .003 + 1.6 * sqrt(PV[0]))]; Lp.fill(0); for (let i = 0; i < 3; i++) { Lp[i * 7] = 1 / (sd[i] * sd[i]); Lp[(i + 3) * 7] = 1 / (se * se); }
-    let d = [...guess], e = [0, 0, 0], by = '', used = 0, q = 0, share = 0, nG = 0;
+    const se = .004 + spin * .02, raw = carry(t - dt * 1000, t, false); let im = raw && trust && { v: raw.v.map((v, i) => v * trust - err[i] * dt), p: raw.p.map((v, i) => v * trust - err[i] * dt * dt / 2) }; const plain = pos.map((v, i) => v + vel[i] * dt), vel0 = [...vel]; let guess = im ? plain.map((v, i) => v + im.p[i]) : plain; if (im) vel = vel.map((v, i) => v + im.v[i]); moves = !!raw;
+    grow(PH, dt, im ? .006 : .05); grow(PV, dt, im ? .006 : .02); let near = Math.min(.5, .003 + 1.6 * sqrt(PH[0])), sd = [near, near, Math.min(.25, .003 + 1.6 * sqrt(PV[0]))];
+    let d, e, by = '', used = 0, q = 0, share = 0, nG = 0, fit = 1; const seek = () => { Lp.fill(0); for (let i = 0; i < 3; i++) { Lp[i * 7] = 1 / (sd[i] * sd[i]); Lp[(i + 3) * 7] = 1 / (se * se); } d = [...guess]; e = [0, 0, 0];
     // 1. the ground, where it shows a pattern: it gives the scale to everything else
     if (key) { const r = land(P, A, key, d, e); if (r) { const m = hypot(r.d[0] + key.at[0] - d[0], r.d[1] + key.at[1] - d[1]); q = r.q; share = r.share; nG = r.n; if (r.q > GOOD && r.n > MINN && m < near * 4) { d = [r.d[0] + key.at[0], r.d[1] + key.at[1], r.d[2]]; e = r.e; by = 'ground'; } } }
     // 2. else the pins. They also check the ground: a floor with a regular pattern looks right at more than one place
-    follow(P, A, d); const fit = by ? agree(P, A, d, e) : 1;
-    if (!by || fit < .4) { const d2 = [...guess], e2 = [0, 0, 0]; used = settle(P, A, d2, e2, guess, sd, se, 6, L6); if (used >= 12 && (!by || agree(P, A, d2, e2) > fit + .25)) { d = d2; e = e2; if (by) { key = null; fooled++; } by = known >= 8 ? 'pins' : 'guess'; } }
-    const done = !!by;     if (done) { seenAt = t; pos = d; off = e; good = Math.min(9, good + 1); const free = by !== 'ground', seen = (n, c) => free ? Math.max(1.6e-5, n * n * c / Math.max(1e-9, n * n - c)) : 1.6e-5, Rh = seen(near, (doubt[0] + doubt[1]) / 2), Rv = seen(sd[2], doubt[2]), h = shrink(PH, Rh), v = shrink(PV, Rv); for (let i = 0; i < 3; i++) { const k = i < 2 ? h : v, R = i < 2 ? Rh : Rv, x = clamp((d[i] - guess[i]) * (1 + R / (sd[i] * sd[i])), -4 * sd[i], 4 * sd[i]); if (free) pos[i] = guess[i] + k[2] * x; vel[i] += k[0] * x; err[i] = clamp(err[i] + k[1] * x, -.4, .4); } const s = hypot(vel[0], vel[1]); if (s > 3) { vel[0] *= 3 / s; vel[1] *= 3 / s; } }
+    follow(P, A, d); fit = by ? agree(P, A, d, e) : 1;
+    if (!by || fit < .4) { const d2 = [...guess], e2 = [0, 0, 0]; used = settle(P, A, d2, e2, guess, sd, se, 6, L6); if (used >= 12 && (!by || agree(P, A, d2, e2) > fit + .25)) { d = d2; e = e2; if (by) { key = null; fooled++; } by = known >= 8 ? 'pins' : 'guess'; } } }; seek();
+    /* Not found where the motion sensor says? Then the same without it, and where he was seen last. If that is right again and again, the sensor of this phone tells nonsense */
+    if (im && (!by || by === 'guess')) { const keep = [d, e, by, used, q, share, nG, fit, guess, near, sd, key], ok = () => by === 'ground' || by === 'pins', again = (g, n) => { guess = g; near = Math.min(.5, n); sd = [near, near, Math.min(.25, sd[2] + .01)]; by = ''; used = 0; seek(); return ok(); };
+      const g0 = guess, n0 = near, s0 = sd, vote = () => { const x = hypot(d[0] - g0[0], d[1] - g0[1]) / n0; odd += x > 1.6 ? 1 : .25; guess = g0; near = n0; sd = s0; }; // the place counts like any other; only if it is far from where the sensor said, the sensor gets a bad mark
+      if (again(plain, near + 1.5 * dt * dt + .004)) vote(); else if (home && t - seenAt > 180 && t - seenAt < 2500 && again([...home], .04 + .0006 * (t - seenAt))) { odd += 1; vel = [0, 0, 0]; im = null; } else { [d, e, by, used, q, share, nG, fit, guess, near, sd, key] = keep; if (by) follow(P, A, d); } }
+    if (im && !by && hypot(vel[0], vel[1]) > 2.4) { odd = 9; if (home) guess = [...home]; } odd = Math.max(0, odd - dt * .4); if (odd > 2.5) { trust = 0; xx = xy = yy = 0; odd = 0; vel = [0, 0, 0]; err = [0, 0, 0]; im = null; } // nobody runs that fast in this game
+    const done = !!by; if (done) { seenAt = t; if (by !== 'guess') home = d; pos = d; off = e; good = Math.min(9, good + 1); const free = by !== 'ground', seen = (n, c) => free ? Math.max(1.6e-5, n * n * c / Math.max(1e-9, n * n - c)) : 1.6e-5, Rh = seen(near, (doubt[0] + doubt[1]) / 2), Rv = seen(sd[2], doubt[2]), h = shrink(PH, Rh), v = shrink(PV, Rv); for (let i = 0; i < 3; i++) { const k = i < 2 ? h : v, R = i < 2 ? Rh : Rv, x = clamp((d[i] - guess[i]) * (1 + R / (sd[i] * sd[i])), -4 * sd[i], 4 * sd[i]); if (free) pos[i] = guess[i] + k[2] * x; vel[i] += k[0] * x; err[i] = clamp(err[i] + k[1] * x, -.4, .4); } const s = hypot(vel[0], vel[1]); if (s > 3) { vel[0] *= 3 / s; vel[1] *= 3 / s; } }
     else { // 3. nothing to see: the motion sensor alone, and after a second his steps; if the phone is held still, he stands
       good = 0; off = [0, 0, 0]; pos = guess; const lost = t - seenAt, steps = stepper(t) && walking(t), c = look + course, v = stride / stepGap * 1000; by = 'lost';
       const slow = im ? quiet < .28 ? 6 : lost > 1200 ? 1.5 : 0 : steps ? 0 : stepper(t) ? 4 : 3, a = 1 - Math.exp(-dt * slow); vel = vel.map(v => v * (1 - a)); if (steps && (!im || lost > 700)) { const k = 1 - Math.exp(-dt * (im ? 3 : 6)); vel[0] += (sin(c) * v - vel[0]) * k; vel[1] += (cos(c) * v - vel[1]) * k; by = 'steps'; }
@@ -270,7 +276,7 @@ const Walk = (() => {
     pos[2] = clamp(pos[2], .2, 3); size *= 1 + clamp((EYE / base - 1) * PULL, -.03, .03) * dt; if (abs(size - 1) > .004) { resize(size); size = 1; }
     if (done && stepper(t) && walking(t) && good > 5) { const speed = hypot(vel[0], vel[1]); if (speed > .5) { stride = clamp(stride + (speed * stepGap / 1000 - stride) * dt * .4, .4, .95); const o = Math.atan2(vel[0], vel[1]) - look - course; course += (o - 6.28319 * Math.round(o / 6.28319)) * dt * 1.2; } } // the picture teaches how long his steps are and where they go
     if (done) bias += dot([off[0] * A.r[0] + off[1] * A.u[0] + off[2] * A.f[0], off[0] * A.r[1] + off[1] * A.u[1] + off[2] * A.f[1], off[0] * A.r[2] + off[1] * A.u[2] + off[2] * A.f[2]], [0, 0, 1]) * -BIAS * dt; // the sensor slowly loses its zero direction: sense.js takes this out
-    const Af = turned(A, off); compare(P, A, pos, t, turn); learn(P, Af, pos); if ((frames % 2 === 0 || pins.length < 50) && pins.length < MAXPIN) plant(P, Af, pos, Math.min(40, MAXPIN - pins.length));
+    const Af = turned(A, off); compare(P, A, pos, t, turn); learn(P, Af, pos, se); if ((frames % 2 === 0 || pins.length < 50) && pins.length < MAXPIN) plant(P, Af, pos, Math.min(40, MAXPIN - pins.length), se);
     if (!key || by !== 'ground' || share < .42 || hypot(pos[0] - key.at[0], pos[1] - key.at[1], pos[2] - key.at[2]) > .8) { // time for a new picture of the ground
       const old = by && recall(P, A, Af); if (old) { const m = [old.d[0] + old.K.at[0] - pos[0], old.d[1] + old.K.at[1] - pos[1], old.d[2] - pos[2]]; key = old.K; pos = pos.map((v, i) => v + m[i]); for (const q of pins) q.a = q.a.map((v, i) => v + m[i]); back++; }
       else { // whatever stands on the ground must not be taken for ground: the pins and the wall model know it
@@ -286,6 +292,6 @@ const Walk = (() => {
     set shun(v) { shun = v; }, set grown(f) { grown = f; }, // grown(k, place): called when the world around that place became k times as large
     fix(A) { return turned(A, off); }, get bias() { return bias; }, get pins() { return pins; }, get rest() { return rest; }, at3,
     at(t) { const d = clamp((t - last) / 1000, 0, .22); return [pos[0] + vel[0] * d, pos[1] + vel[1] * d, pos[2] + vel[2] * d]; }, get seen() { return seenAt; }, get speed() { return hypot(vel[0], vel[1]); }, get pos() { return pos; }, get info() { return info; }, get key() { return key; }, get base() { return base; },
-    reset() { base = EYE; lowAt = 0; pos = [0, 0, EYE]; vel = [0, 0, 0]; PH = P0(); PV = P0(); err = [0, 0, 0]; seenBy = []; key = null; keys = []; pins = []; rest = []; good = 0; guide = null; shun = []; off = [0, 0, 0]; last = -1; seenAt = -1e9; course = 0; was = null; sums = [0, 0, 0, 0, 0, 0]; } };
+    reset() { base = EYE; lowAt = 0; pos = [0, 0, EYE]; vel = [0, 0, 0]; PH = P0(); PV = P0(); err = [0, 0, 0]; seenBy = []; home = null; odd = 0; key = null; keys = []; pins = []; rest = []; good = 0; guide = null; shun = []; off = [0, 0, 0]; last = -1; seenAt = -1e9; course = 0; was = null; sums = [0, 0, 0, 0, 0, 0]; } };
 })();
 if (typeof module !== 'undefined') module.exports = Walk;
